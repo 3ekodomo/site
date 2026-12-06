@@ -259,10 +259,10 @@
 
     <div id="toast-container"></div>
 
-    <!-- ImgBB Upload Modal -->
+    <!-- Image Upload Modal -->
     <div id="imgbb-modal" class="modal-overlay">
         <div class="modal-content" style="max-width: 800px; width: 90%;">
-            <h3 style="margin: 0;">Upload Local Images to ImgBB</h3>
+            <h3 id="img-modal-title" style="margin: 0;">Upload Local Images</h3>
             <div id="imgbb-loading" style="text-align: center; padding: 20px;">Fetching and compressing previews...</div>
             <div id="imgbb-preview-list" style="max-height: 50vh; overflow-y: auto; display: none; flex-direction: column; gap: 15px;"></div>
             <label style="margin-top: 10px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 8px;">
@@ -313,9 +313,23 @@
             <input type="text" id="gh-repo" placeholder="Repo Name">
             <input type="text" id="gh-branch" placeholder="Branch (e.g. main)" value="main">
             
-            <h4 style="margin: 6px 0 0 0;">Integrations</h4>
-            <input type="password" id="imgbb-key" placeholder="ImgBB API Key (Optional - supports Ctrl+V / Mobile image paste)">
-            <label><input type="checkbox" id="compress-images"> Compress images before ImgBB upload</label>
+            <h4 style="margin: 6px 0 0 0;">Image Upload</h4>
+            <label style="flex-direction: column; align-items: flex-start; gap: 5px;">
+                Upload Provider:
+                <select id="image-provider" onchange="toggleImageProviderSettings()">
+                    <option value="imgbb">ImgBB</option>
+                    <option value="github">GitHub Repo</option>
+                </select>
+            </label>
+            <div id="imgbb-settings" style="display: flex; flex-direction: column; gap: 10px;">
+                <input type="password" id="imgbb-key" placeholder="ImgBB API Key (Optional - supports Ctrl+V / Mobile image paste)">
+            </div>
+            <div id="github-img-settings" style="display: none; flex-direction: column; gap: 10px;">
+                <input type="text" id="gh-img-repo" placeholder="Image Repo Name (uses same GitHub Owner & PAT)">
+                <input type="text" id="gh-img-folder" placeholder="Image Folder Path (e.g. images/screenshots)">
+                <input type="text" id="gh-img-branch" placeholder="Image Repo Branch (default: main)" value="main">
+            </div>
+            <label><input type="checkbox" id="compress-images"> Compress images before upload</label>
 
             <div style="display: flex; gap: 15px; margin-top: 5px;">
                 <label style="flex: 1; flex-direction: column; align-items: flex-start; gap: 5px;">
@@ -374,7 +388,7 @@
                 <input type="file" id="mobile-img-input" accept="image/*" style="display: none;" onchange="if(this.files[0]) { handleDirectImageUpload(this.files[0]); this.value=''; }">
                 <button class="btn-secondary" onclick="pasteOrPickImage()" title="Paste image from clipboard or pick file">📋 Paste Img</button>
                 <button class="btn-secondary" onclick="toggleToc()" title="Table of Contents">📑 Outline</button>
-                <button class="btn-secondary" onclick="uploadLocalImagesToImgBB()" title="Upload local images to ImgBB">☁️ ImgBB</button>
+                <button class="btn-secondary" id="batch-upload-btn" onclick="uploadLocalImagesToImgBB()" title="Upload local images">☁️ Upload Imgs</button>
                 <button class="btn-secondary" onclick="toggleFullscreen()" title="Fullscreen">⛶</button>
                 <button class="btn-primary" onclick="saveFile()" title="Save to GitHub (Ctrl+S)">💾 Save</button>
             </div>
@@ -383,7 +397,7 @@
         <div class="note-workspace">
             <div id="editor-container">
                 <input type="text" id="filepath-input" class="search-bar" placeholder="File path (e.g. folder/filename.md)">
-                <textarea id="markdown-editor" placeholder="Write Markdown here... (Tip: Paste images with Ctrl+V or tap '📋 Paste Img' on mobile to upload to ImgBB)"></textarea>
+                <textarea id="markdown-editor" placeholder="Write Markdown here... (Tip: Paste images with Ctrl+V or tap '📋 Paste Img' on mobile to upload)"></textarea>
             </div>
             <div id="viewer-container"></div>
             <div id="toc-sidebar">
@@ -406,6 +420,27 @@
         function setStore(key, value) { localStorage.setItem(APP_PREFIX + key, value); }
         function getStore(key) { return localStorage.getItem(APP_PREFIX + key); }
         function getBranch() { return getStore('ghBranch') || 'main'; }
+        function getImageProvider() { return getStore('imageProvider') || 'imgbb'; }
+        function getImgBranch() { return getStore('ghImgBranch') || 'main'; }
+        function getImgFolder() { return (getStore('ghImgFolder') || '').trim().replace(/^\/+|\/+$/g, ''); }
+
+        function toggleImageProviderSettings() {
+            const provider = document.getElementById('image-provider').value;
+            document.getElementById('imgbb-settings').style.display = provider === 'imgbb' ? 'flex' : 'none';
+            document.getElementById('github-img-settings').style.display = provider === 'github' ? 'flex' : 'none';
+        }
+
+        function updateBatchUploadButton() {
+            const btn = document.getElementById('batch-upload-btn');
+            if (!btn) return;
+            if (getImageProvider() === 'github') {
+                btn.innerText = '☁️ GitHub';
+                btn.title = 'Upload local images to GitHub Repo';
+            } else {
+                btn.innerText = '☁️ ImgBB';
+                btn.title = 'Upload local images to ImgBB';
+            }
+        }
 
         let currentPath = [];
         let currentFileSha = null;
@@ -628,7 +663,13 @@
             document.getElementById('use-headings').checked = getStore('useHeadings') === 'true';
             document.getElementById('compress-images').checked = getStore('compressImages') === 'true';
             document.getElementById('gh-branch').value = getStore('ghBranch') || 'main';
+            document.getElementById('image-provider').value = getImageProvider();
             document.getElementById('imgbb-key').value = getStore('imgbbKey') || '';
+            document.getElementById('gh-img-repo').value = getStore('ghImgRepo') || '';
+            document.getElementById('gh-img-folder').value = getStore('ghImgFolder') || '';
+            document.getElementById('gh-img-branch').value = getStore('ghImgBranch') || 'main';
+            toggleImageProviderSettings();
+            updateBatchUploadButton();
             applyTheme();
 
             await routeFromUrl();
@@ -792,13 +833,18 @@
             setStore('ghOwner', document.getElementById('gh-owner').value.trim());
             setStore('ghRepo', document.getElementById('gh-repo').value.trim());
             setStore('ghBranch', document.getElementById('gh-branch').value.trim() || 'main');
+            setStore('imageProvider', document.getElementById('image-provider').value);
             setStore('imgbbKey', document.getElementById('imgbb-key').value.trim());
+            setStore('ghImgRepo', document.getElementById('gh-img-repo').value.trim());
+            setStore('ghImgFolder', document.getElementById('gh-img-folder').value.trim().replace(/^\/+|\/+$/g, ''));
+            setStore('ghImgBranch', document.getElementById('gh-img-branch').value.trim() || 'main');
             setStore('theme', document.getElementById('theme-select').value);
             setStore('textSize', document.getElementById('text-size-select').value);
             setStore('hideAttachments', document.getElementById('hide-attachments').checked);
             setStore('onlyMd', document.getElementById('only-md').checked);
             setStore('useHeadings', document.getElementById('use-headings').checked);
             setStore('compressImages', document.getElementById('compress-images').checked);
+            updateBatchUploadButton();
             applyTheme();
             dirMemoryCache.clear();
             currentPath = [];
@@ -811,7 +857,11 @@
                 ghOwner: getStore('ghOwner') || '',
                 ghRepo: getStore('ghRepo') || '',
                 ghBranch: getStore('ghBranch') || 'main',
+                imageProvider: getImageProvider(),
                 imgbbKey: getStore('imgbbKey') || '',
+                ghImgRepo: getStore('ghImgRepo') || '',
+                ghImgFolder: getStore('ghImgFolder') || '',
+                ghImgBranch: getStore('ghImgBranch') || 'main',
                 theme: getStore('theme') || 'theme-dark',
                 textSize: getStore('textSize') || '16px',
                 hideAttachments: getStore('hideAttachments') === 'true',
@@ -831,7 +881,12 @@
                 if (config.ghOwner !== undefined) document.getElementById('gh-owner').value = config.ghOwner;
                 if (config.ghRepo !== undefined) document.getElementById('gh-repo').value = config.ghRepo;
                 if (config.ghBranch !== undefined) document.getElementById('gh-branch').value = config.ghBranch;
+                if (config.imageProvider !== undefined) document.getElementById('image-provider').value = config.imageProvider;
                 if (config.imgbbKey !== undefined) document.getElementById('imgbb-key').value = config.imgbbKey;
+                if (config.ghImgRepo !== undefined) document.getElementById('gh-img-repo').value = config.ghImgRepo;
+                if (config.ghImgFolder !== undefined) document.getElementById('gh-img-folder').value = config.ghImgFolder;
+                if (config.ghImgBranch !== undefined) document.getElementById('gh-img-branch').value = config.ghImgBranch;
+                toggleImageProviderSettings();
                 if (config.theme !== undefined) document.getElementById('theme-select').value = config.theme;
                 if (config.textSize !== undefined) document.getElementById('text-size-select').value = config.textSize;
                 if (config.hideAttachments !== undefined) document.getElementById('hide-attachments').checked = config.hideAttachments;
@@ -1275,7 +1330,11 @@
             const tempDiv = document.createElement('div');
             tempDiv.innerHTML = sanitizedHtml;
             
-            // Handle relative repository media
+            // Handle relative repository media & private raw.githubusercontent.com fallback
+            const owner = getStore('ghOwner');
+            const token = getStore('ghToken');
+            const rawPrefix = 'https://raw.githubusercontent.com/';
+
             tempDiv.querySelectorAll('img, video, audio, source').forEach(el => {
                 const src = el.getAttribute('src');
                 if (src && !src.startsWith('http') && !src.startsWith('data:') && !src.startsWith('blob:')) {
@@ -1288,6 +1347,48 @@
                     el.removeAttribute('src');
                     el.setAttribute('data-path', resolvedPath);
                     el.classList.add('auth-media');
+                } else if (src && src.startsWith(rawPrefix) && el.tagName === 'IMG') {
+                    if (mediaBlobCache.has(src)) {
+                        el.src = mediaBlobCache.get(src);
+                    } else if (owner && token) {
+                        el.onerror = async () => {
+                            el.onerror = null;
+                            const cleanSrc = src.split('?')[0];
+                            const rest = cleanSrc.slice(rawPrefix.length);
+                            const imgRepo = getStore('ghImgRepo') || '';
+                            const imgBranch = getImgBranch();
+                            const configuredPrefix = `${encodeURIComponent(owner)}/${encodeURIComponent(imgRepo)}/${imgBranch.split('/').map(encodeURIComponent).join('/')}/`;
+
+                            let urlOwner, urlRepo, urlBranch, encodedApiPath;
+                            if (imgRepo && rest.startsWith(configuredPrefix)) {
+                                urlOwner = encodeURIComponent(owner);
+                                urlRepo = encodeURIComponent(imgRepo);
+                                urlBranch = encodeURIComponent(imgBranch);
+                                encodedApiPath = rest.slice(configuredPrefix.length);
+                            } else {
+                                const parts = rest.split('/');
+                                if (parts.length < 4) return;
+                                [urlOwner, urlRepo, urlBranch] = parts;
+                                if (decodeURIComponent(urlOwner).toLowerCase() !== owner.toLowerCase()) return;
+                                encodedApiPath = parts.slice(3).join('/');
+                            }
+
+                            try {
+                                const res = await fetch(`https://api.github.com/repos/${urlOwner}/${urlRepo}/contents/${encodedApiPath}?ref=${urlBranch}`, {
+                                    headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3.raw' }
+                                });
+                                if (res.ok) {
+                                    const rawBlob = await res.blob();
+                                    const ext = encodedApiPath.split('.').pop().toLowerCase();
+                                    const mimeTypes = { 'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'gif': 'image/gif', 'webp': 'image/webp', 'svg': 'image/svg+xml' };
+                                    const blob = new Blob([rawBlob], { type: mimeTypes[ext] || 'image/png' });
+                                    const objectUrl = URL.createObjectURL(blob);
+                                    mediaBlobCache.set(src, objectUrl);
+                                    el.src = objectUrl;
+                                }
+                            } catch (e) { console.error("Error fetching private raw image:", e); }
+                        };
+                    }
                 }
             });
 
@@ -1361,18 +1462,101 @@
             sidebar.style.display = sidebar.style.display === 'block' ? 'none' : 'block';
         }
 
+        function generateScreenshotFilename() {
+            const now = new Date();
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const hh = String(now.getHours()).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const yyyy = String(now.getFullYear());
+            const uid = (typeof crypto !== 'undefined' && crypto.randomUUID)
+                ? crypto.randomUUID().replace(/-/g, '').slice(0, 8)
+                : Math.random().toString(36).slice(2, 10);
+            return `${mm}${hh}${dd}${month}${yyyy}-${uid}.png`;
+        }
+
+        function base64ToBlob(base64, mimeType = 'image/png') {
+            const binString = atob(base64);
+            const bytes = new Uint8Array(binString.length);
+            for (let i = 0; i < binString.length; i++) {
+                bytes[i] = binString.charCodeAt(i);
+            }
+            return new Blob([bytes], { type: mimeType });
+        }
+
+        function validateImageUploadConfig() {
+            const provider = getImageProvider();
+            if (provider === 'github') {
+                const owner = getStore('ghOwner');
+                const token = getStore('ghToken');
+                const imgRepo = getStore('ghImgRepo');
+                if (!owner || !token || !imgRepo) {
+                    return "Configure GitHub Owner, PAT Token, and Image Repo Name in Settings!";
+                }
+            } else {
+                if (!getStore('imgbbKey')) {
+                    return "Add an ImgBB API Key in Settings first!";
+                }
+            }
+            return null;
+        }
+
+        async function uploadImageByProvider(base64Content, fileName) {
+            const provider = getImageProvider();
+            if (provider === 'github') {
+                const owner = getStore('ghOwner');
+                const token = getStore('ghToken');
+                const imgRepo = getStore('ghImgRepo');
+                const imgFolder = getImgFolder();
+                const imgBranch = getImgBranch();
+                if (!owner || !token || !imgRepo) {
+                    throw new Error('Configure GitHub Owner, PAT Token, and Image Repo Name in Settings.');
+                }
+
+                const targetPath = imgFolder ? `${imgFolder}/${fileName}` : fileName;
+                const encodedPath = targetPath.split('/').map(encodeURIComponent).join('/');
+                const putHeaders = { ...getApiHeaders(), 'Content-Type': 'application/json' };
+                const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(imgRepo)}/contents/${encodedPath}`, {
+                    method: 'PUT',
+                    headers: putHeaders,
+                    body: JSON.stringify({
+                        message: `Upload image ${fileName}`,
+                        content: base64Content,
+                        branch: imgBranch
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data?.message || `GitHub upload failed (${res.status})`);
+                const branchPath = imgBranch.split('/').map(encodeURIComponent).join('/');
+                return `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(imgRepo)}/${branchPath}/${encodedPath}`;
+            } else {
+                const imgbbKey = getStore('imgbbKey');
+                if (!imgbbKey) throw new Error('ImgBB API Key is missing in Settings.');
+                const formData = new FormData();
+                formData.append('key', imgbbKey);
+                formData.append('image', base64Content);
+                formData.append('name', fileName);
+
+                const res = await fetch('https://api.imgbb.com/1/upload', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data?.error?.message || 'Upload failed');
+                return data.data.url;
+            }
+        }
+
         // Reusable Direct Image Upload Helper (Desktop Ctrl+V, Mobile Paste Button, Gboard IME & File Picker)
         async function handleDirectImageUpload(fileOrBlob) {
             const editor = document.getElementById('markdown-editor');
-            const imgbbKey = getStore('imgbbKey');
-            if (!imgbbKey) {
-                showToast("Add an ImgBB API Key in Settings to paste images directly!");
+            const configErr = validateImageUploadConfig();
+            if (configErr) {
+                showToast(configErr);
                 return;
             }
 
             if (noteMode === 'view') setNoteMode('edit');
 
-            const placeholder = `![Uploading ${fileOrBlob.name || 'image'}...]()`;
+            const fileName = generateScreenshotFilename();
+            const placeholder = `![Uploading ${fileName}...]()`;
             insertAtCursor(editor, placeholder);
 
             try {
@@ -1380,18 +1564,18 @@
                 const doCompress = getStore('compressImages') === 'true';
                 const finalBase64 = doCompress ? await compressBase64Image(base64, 0.8, 1920) : base64;
 
-                const formData = new FormData();
-                formData.append('key', imgbbKey);
-                formData.append('image', finalBase64);
+                const imageUrl = await uploadImageByProvider(finalBase64, fileName);
+                if (getImageProvider() === 'github') {
+                    const previewBlob = base64ToBlob(finalBase64, doCompress ? 'image/jpeg' : (fileOrBlob.type || 'image/png'));
+                    mediaBlobCache.set(imageUrl, URL.createObjectURL(previewBlob));
+                    showToast(`Image uploaded to GitHub (${fileName})!`);
+                } else {
+                    showToast("Image uploaded to ImgBB!");
+                }
 
-                const res = await fetch('https://api.imgbb.com/1/upload', { method: 'POST', body: formData });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data?.error?.message || 'Upload failed');
-
-                editor.value = editor.value.replace(placeholder, `![image](${data.data.url})`);
+                editor.value = editor.value.replace(placeholder, `![image](${imageUrl})`);
                 setDirty(true);
                 if (noteMode === 'split') renderMarkdownPreview();
-                showToast("Image uploaded to ImgBB!");
             } catch (err) {
                 editor.value = editor.value.replace(placeholder, '');
                 await customAlert("Image upload failed: " + err.message);
@@ -1554,8 +1738,13 @@
         }
 
         async function uploadLocalImagesToImgBB() {
-            const imgbbKey = getStore('imgbbKey');
-            if (!imgbbKey) { await customAlert("Please add your ImgBB API Key in Settings first."); showView('settings'); return; }
+            const configErr = validateImageUploadConfig();
+            if (configErr) { await customAlert(configErr); showView('settings'); return; }
+
+            const provider = getImageProvider();
+            document.getElementById('img-modal-title').innerText = provider === 'github'
+                ? 'Upload Local Images to GitHub Repo'
+                : 'Upload Local Images to ImgBB';
 
             const editor = document.getElementById('markdown-editor');
             let content = editor.value;
@@ -1648,7 +1837,7 @@
             const btn = document.getElementById('imgbb-confirm-btn');
             btn.disabled = true;
             const doCompress = document.getElementById('imgbb-compress-checkbox').checked;
-            const imgbbKey = getStore('imgbbKey');
+            const provider = getImageProvider();
 
             let content = document.getElementById('markdown-editor').value;
             let successCount = 0; let failCount = 0;
@@ -1661,15 +1850,17 @@
                 btn.innerText = `Uploading ${i+1}/${imgbbUploadQueue.length}...`;
 
                 let base64ToUpload = (doCompress && item.compressedBase64) ? item.compressedBase64 : item.originalBase64;
-                let fileName = (doCompress && item.compressedBase64) ? item.fileName.replace(/\.[^/.]+$/, ".jpg") : item.fileName;
+                let fileName = provider === 'github'
+                    ? generateScreenshotFilename()
+                    : ((doCompress && item.compressedBase64) ? item.fileName.replace(/\.[^/.]+$/, ".jpg") : item.fileName);
 
                 try {
-                    const formData = new FormData();
-                    formData.append('key', imgbbKey); formData.append('image', base64ToUpload); formData.append('name', fileName);
-                    const imgbbRes = await fetch('https://api.imgbb.com/1/upload', { method: 'POST', body: formData });
-                    if (!imgbbRes.ok) throw new Error("Upload Failed");
-                    const imgbbData = await imgbbRes.json();
-                    content = content.replace(item.fullMatch, `![${item.altText}](${imgbbData.data.url})`);
+                    const uploadedUrl = await uploadImageByProvider(base64ToUpload, fileName);
+                    if (provider === 'github') {
+                        const previewBlob = base64ToBlob(base64ToUpload, doCompress ? 'image/jpeg' : 'image/png');
+                        mediaBlobCache.set(uploadedUrl, URL.createObjectURL(previewBlob));
+                    }
+                    content = content.replace(item.fullMatch, `![${item.altText}](${uploadedUrl})`);
                     successCount++;
                 } catch(e) { failCount++; }
             }
