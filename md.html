@@ -333,6 +333,7 @@
                     </select>
                 </label>
                 <input type="text" id="gh-img-repo" placeholder="Image Repo Name (e.g. b, or owner/b)" oninput="updateImageTargetPreview()">
+                <input type="password" id="gh-img-token" placeholder="Image Repo PAT Token (optional; uses main PAT if blank)">
                 <label style="flex-direction: column; align-items: flex-start; gap: 5px;">
                     Image Folder:
                     <select id="gh-img-folder-mode" onchange="toggleImageProviderSettings()">
@@ -344,7 +345,10 @@
                 </label>
                 <input type="text" id="gh-img-folder" placeholder="Image Folder Path (e.g. 1 or images/screenshots)" oninput="updateImageTargetPreview()">
                 <input type="text" id="gh-img-branch" placeholder="Image Repo Branch (optional; uses repo default branch)" oninput="updateImageTargetPreview()">
-                <small id="gh-img-target-preview" style="opacity: 0.75; font-size: 12px;"></small>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                    <small id="gh-img-target-preview" style="opacity: 0.75; font-size: 12px; flex: 1;"></small>
+                    <button type="button" class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="testImageRepoAccess()">Test Access</button>
+                </div>
             </div>
             <label><input type="checkbox" id="compress-images"> Compress images before upload</label>
 
@@ -504,6 +508,17 @@
             previewEl.innerText = `Uploads to: ${owner}/${repo} (${branch}) → ${folderDesc}MMHHDDMMYYYY-uid.png`;
         }
 
+        function getImgToken() {
+            return (getStore('ghImgToken') || '').trim() || (getStore('ghToken') || '').trim();
+        }
+
+        function getImgApiHeaders() {
+            const token = getImgToken();
+            const headers = { 'Accept': 'application/vnd.github.v3+json' };
+            if (token) headers['Authorization'] = `token ${token}`;
+            return headers;
+        }
+
         function toggleImageProviderSettings() {
             const provider = document.getElementById('image-provider').value;
             const repoMode = document.getElementById('gh-img-repo-mode').value;
@@ -511,8 +526,61 @@
             document.getElementById('imgbb-settings').style.display = provider === 'imgbb' ? 'flex' : 'none';
             document.getElementById('github-img-settings').style.display = provider === 'github' ? 'flex' : 'none';
             document.getElementById('gh-img-repo').style.display = (provider === 'github' && repoMode === 'other') ? 'block' : 'none';
+            document.getElementById('gh-img-token').style.display = (provider === 'github' && repoMode === 'other') ? 'block' : 'none';
             document.getElementById('gh-img-folder').style.display = (provider === 'github' && (folderMode === 'custom' || folderMode === 'custom-plus-note')) ? 'block' : 'none';
             updateImageTargetPreview();
+        }
+
+        async function testImageRepoAccess() {
+            const mainOwner = (document.getElementById('gh-owner').value || '').trim();
+            const mainRepo = (document.getElementById('gh-repo').value || '').trim();
+            const mainToken = (document.getElementById('gh-token').value || '').trim();
+            const repoMode = document.getElementById('gh-img-repo-mode').value;
+            const customToken = (document.getElementById('gh-img-token').value || '').trim();
+            const token = (repoMode === 'other' && customToken) ? customToken : mainToken;
+
+            let owner = mainOwner;
+            let repo = mainRepo;
+            if (repoMode === 'other') {
+                const parsed = parseRepoInput(document.getElementById('gh-img-repo').value, mainOwner);
+                owner = parsed.owner;
+                repo = parsed.repo;
+            }
+
+            if (!token || !owner || !repo) {
+                await customAlert("Enter GitHub PAT Token, Repo Owner, and Image Repo Name first.");
+                return;
+            }
+
+            try {
+                const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, {
+                    headers: { 'Accept': 'application/vnd.github.v3+json', 'Authorization': `token ${token}` }
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    const canPush = data.permissions ? data.permissions.push : 'unknown';
+                    await customAlert(
+                        `Connected to ${owner}/${repo}!\n` +
+                        `Default branch: ${data.default_branch}\n` +
+                        `Visibility: ${data.private ? 'Private' : 'Public'}\n` +
+                        `Push (write) permission: ${canPush}\n\n` +
+                        (canPush === false
+                            ? 'Warning: Token only has read access. Grant Contents: Read & Write to this repo.'
+                            : 'Note: Fine-grained PATs also require Contents: Read & Write permission on this repo.')
+                    );
+                } else {
+                    const isFineGrained = token.startsWith('github_pat_');
+                    await customAlert(
+                        `Failed (${res.status}): ${data?.message || 'Error'}\n` +
+                        `Target: ${owner}/${repo}\n\n` +
+                        (isFineGrained
+                            ? `You are using a Fine-Grained PAT (github_pat_...). On GitHub → Settings → Developer settings → Fine-grained tokens, ensure "${repo}" is included under Repository access with "Contents: Read and write", OR paste a separate token in Image Repo PAT Token.`
+                            : `Check that "${owner}/${repo}" exists and your PAT has the "repo" scope (or paste a valid Image Repo PAT Token).`)
+                    );
+                }
+            } catch (err) {
+                await customAlert("Network error testing repo access: " + err.message);
+            }
         }
 
         function updateBatchUploadButton() {
@@ -752,6 +820,7 @@
             document.getElementById('imgbb-key').value = getStore('imgbbKey') || '';
             document.getElementById('gh-img-repo-mode').value = getImgRepoMode();
             document.getElementById('gh-img-repo').value = getStore('ghImgRepo') || '';
+            document.getElementById('gh-img-token').value = getStore('ghImgToken') || '';
             document.getElementById('gh-img-folder-mode').value = getImgFolderMode();
             document.getElementById('gh-img-folder').value = getStore('ghImgFolder') || '';
             document.getElementById('gh-img-branch').value = getStore('ghImgBranch') || '';
@@ -925,6 +994,7 @@
             setStore('imgbbKey', document.getElementById('imgbb-key').value.trim());
             setStore('ghImgRepoMode', document.getElementById('gh-img-repo-mode').value);
             setStore('ghImgRepo', document.getElementById('gh-img-repo').value.trim());
+            setStore('ghImgToken', document.getElementById('gh-img-token').value.trim());
             setStore('ghImgFolderMode', document.getElementById('gh-img-folder-mode').value);
             setStore('ghImgFolder', document.getElementById('gh-img-folder').value.trim().replace(/^\/+|\/+$/g, ''));
             setStore('ghImgBranch', document.getElementById('gh-img-branch').value.trim());
@@ -951,6 +1021,7 @@
                 imgbbKey: getStore('imgbbKey') || '',
                 ghImgRepoMode: getImgRepoMode(),
                 ghImgRepo: getStore('ghImgRepo') || '',
+                ghImgToken: getStore('ghImgToken') || '',
                 ghImgFolderMode: getImgFolderMode(),
                 ghImgFolder: getStore('ghImgFolder') || '',
                 ghImgBranch: getStore('ghImgBranch') || '',
@@ -977,6 +1048,7 @@
                 if (config.imgbbKey !== undefined) document.getElementById('imgbb-key').value = config.imgbbKey;
                 if (config.ghImgRepoMode !== undefined) document.getElementById('gh-img-repo-mode').value = config.ghImgRepoMode;
                 if (config.ghImgRepo !== undefined) document.getElementById('gh-img-repo').value = config.ghImgRepo;
+                if (config.ghImgToken !== undefined) document.getElementById('gh-img-token').value = config.ghImgToken;
                 if (config.ghImgFolderMode !== undefined) document.getElementById('gh-img-folder-mode').value = config.ghImgFolderMode;
                 if (config.ghImgFolder !== undefined) document.getElementById('gh-img-folder').value = config.ghImgFolder;
                 if (config.ghImgBranch !== undefined) document.getElementById('gh-img-branch').value = config.ghImgBranch;
@@ -1471,8 +1543,9 @@
                             }
 
                             try {
+                                const imgAuthToken = (getImgRepoMode() === 'other' ? getImgToken() : token) || token;
                                 const res = await fetch(`https://api.github.com/repos/${urlOwner}/${urlRepo}/contents/${encodedApiPath}?ref=${urlBranch}`, {
-                                    headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3.raw' }
+                                    headers: { 'Authorization': `token ${imgAuthToken}`, 'Accept': 'application/vnd.github.v3.raw' }
                                 });
                                 if (res.ok) {
                                     const rawBlob = await res.blob();
@@ -1584,7 +1657,7 @@
         function validateImageUploadConfig() {
             const provider = getImageProvider();
             if (provider === 'github') {
-                const token = getStore('ghToken');
+                const token = getImgToken();
                 const target = getTargetImageRepo();
                 if (!token || !target.owner || !target.repo) {
                     return getImgRepoMode() === 'main'
@@ -1602,7 +1675,7 @@
         async function uploadImageByProvider(base64Content, fileName) {
             const provider = getImageProvider();
             if (provider === 'github') {
-                const token = getStore('ghToken');
+                const token = getImgToken();
                 const target = getTargetImageRepo();
                 const imgFolder = getImgFolder();
                 if (!token || !target.owner || !target.repo) {
@@ -1611,7 +1684,7 @@
 
                 const targetPath = imgFolder ? `${imgFolder}/${fileName}` : fileName;
                 const encodedPath = targetPath.split('/').map(encodeURIComponent).join('/');
-                const putHeaders = { ...getApiHeaders(), 'Content-Type': 'application/json' };
+                const putHeaders = { ...getImgApiHeaders(), 'Content-Type': 'application/json' };
                 const putPayload = {
                     message: `Upload image ${fileName}`,
                     content: base64Content
@@ -1626,24 +1699,33 @@
                 });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) {
+                    if (res.status === 403) {
+                        const isFineGrained = token.startsWith('github_pat_');
+                        throw new Error(
+                            `Permission denied (403) uploading to "${target.owner}/${target.repo}": ${data?.message || 'Forbidden'}. ` +
+                            (isFineGrained
+                                ? `On GitHub, grant your Fine-Grained PAT "Contents: Read and write" access to "${target.repo}", or set a separate Image Repo PAT Token in Settings.`
+                                : `Ensure your PAT has the "repo" scope and write access to "${target.owner}/${target.repo}".`)
+                        );
+                    }
                     if (res.status === 404) {
                         let repoStatus = null;
                         let repoInfo = null;
                         try {
                             const repoRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(target.owner)}/${encodeURIComponent(target.repo)}`, {
-                                headers: getApiHeaders()
+                                headers: getImgApiHeaders()
                             });
                             repoStatus = repoRes.status;
                             if (repoRes.ok) repoInfo = await repoRes.json();
                         } catch (_) {}
 
                         if (repoStatus === 404) {
-                            throw new Error(`Repository "${target.owner}/${target.repo}" not found, or your GitHub PAT token does not have Contents Read & Write access to it.`);
+                            throw new Error(`Repository "${target.owner}/${target.repo}" not found, or your GitHub PAT token does not have access to it. (If using a Fine-Grained PAT, add "${target.repo}" in GitHub token settings or enter an Image Repo PAT Token.)`);
                         }
                         if (repoInfo && target.branch && repoInfo.default_branch && target.branch !== repoInfo.default_branch) {
                             throw new Error(`Branch "${target.branch}" not found in "${target.owner}/${target.repo}" (default branch is "${repoInfo.default_branch}"). Clear Image Repo Branch in Settings or set it to "${repoInfo.default_branch}".`);
                         }
-                        throw new Error(`Not Found when uploading to "${target.owner}/${target.repo}/${targetPath}". Verify repo name, branch, and PAT permissions.`);
+                        throw new Error(`Not Found when uploading to "${target.owner}/${target.repo}/${targetPath}". Verify repo name, branch, and PAT write permissions.`);
                     }
                     throw new Error(data?.message || `GitHub upload failed (${res.status})`);
                 }
