@@ -333,6 +333,15 @@
                     </select>
                 </label>
                 <input type="text" id="gh-img-repo" placeholder="Image Repo Name (different from main repo, or owner/repo)">
+                <label style="flex-direction: column; align-items: flex-start; gap: 5px;">
+                    Image Folder:
+                    <select id="gh-img-folder-mode" onchange="toggleImageProviderSettings()">
+                        <option value="custom">Custom Folder Path</option>
+                        <option value="root">Repository Root (no folder)</option>
+                        <option value="note-folder">Match Current Note's Folder</option>
+                        <option value="custom-plus-note">Custom Base Folder + Note's Folder</option>
+                    </select>
+                </label>
                 <input type="text" id="gh-img-folder" placeholder="Image Folder Path (e.g. images/screenshots)">
                 <input type="text" id="gh-img-branch" placeholder="Image Repo Branch (optional; defaults to main)">
             </div>
@@ -429,8 +438,17 @@
         function getBranch() { return getStore('ghBranch') || 'main'; }
         function getImageProvider() { return getStore('imageProvider') || 'imgbb'; }
         function getImgRepoMode() { return getStore('ghImgRepoMode') || 'other'; }
+        function getImgFolderMode() { return getStore('ghImgFolderMode') || 'custom'; }
         function getImgBranch() { return getTargetImageRepo().branch; }
-        function getImgFolder() { return (getStore('ghImgFolder') || '').trim().replace(/^\/+|\/+$/g, ''); }
+        function getImgFolder() {
+            const mode = getImgFolderMode();
+            const customFolder = (getStore('ghImgFolder') || '').trim().replace(/^\/+|\/+$/g, '');
+            const noteFolder = currentPath.join('/');
+            if (mode === 'root') return '';
+            if (mode === 'note-folder') return noteFolder;
+            if (mode === 'custom-plus-note') return [customFolder, noteFolder].filter(Boolean).join('/');
+            return customFolder;
+        }
 
         function getTargetImageRepo() {
             const mainOwner = (getStore('ghOwner') || '').trim();
@@ -457,9 +475,11 @@
         function toggleImageProviderSettings() {
             const provider = document.getElementById('image-provider').value;
             const repoMode = document.getElementById('gh-img-repo-mode').value;
+            const folderMode = document.getElementById('gh-img-folder-mode').value;
             document.getElementById('imgbb-settings').style.display = provider === 'imgbb' ? 'flex' : 'none';
             document.getElementById('github-img-settings').style.display = provider === 'github' ? 'flex' : 'none';
             document.getElementById('gh-img-repo').style.display = (provider === 'github' && repoMode === 'other') ? 'block' : 'none';
+            document.getElementById('gh-img-folder').style.display = (provider === 'github' && (folderMode === 'custom' || folderMode === 'custom-plus-note')) ? 'block' : 'none';
         }
 
         function updateBatchUploadButton() {
@@ -699,6 +719,7 @@
             document.getElementById('imgbb-key').value = getStore('imgbbKey') || '';
             document.getElementById('gh-img-repo-mode').value = getImgRepoMode();
             document.getElementById('gh-img-repo').value = getStore('ghImgRepo') || '';
+            document.getElementById('gh-img-folder-mode').value = getImgFolderMode();
             document.getElementById('gh-img-folder').value = getStore('ghImgFolder') || '';
             document.getElementById('gh-img-branch').value = getStore('ghImgBranch') || '';
             toggleImageProviderSettings();
@@ -870,6 +891,7 @@
             setStore('imgbbKey', document.getElementById('imgbb-key').value.trim());
             setStore('ghImgRepoMode', document.getElementById('gh-img-repo-mode').value);
             setStore('ghImgRepo', document.getElementById('gh-img-repo').value.trim());
+            setStore('ghImgFolderMode', document.getElementById('gh-img-folder-mode').value);
             setStore('ghImgFolder', document.getElementById('gh-img-folder').value.trim().replace(/^\/+|\/+$/g, ''));
             setStore('ghImgBranch', document.getElementById('gh-img-branch').value.trim());
             setStore('theme', document.getElementById('theme-select').value);
@@ -895,6 +917,7 @@
                 imgbbKey: getStore('imgbbKey') || '',
                 ghImgRepoMode: getImgRepoMode(),
                 ghImgRepo: getStore('ghImgRepo') || '',
+                ghImgFolderMode: getImgFolderMode(),
                 ghImgFolder: getStore('ghImgFolder') || '',
                 ghImgBranch: getStore('ghImgBranch') || '',
                 theme: getStore('theme') || 'theme-dark',
@@ -920,6 +943,7 @@
                 if (config.imgbbKey !== undefined) document.getElementById('imgbb-key').value = config.imgbbKey;
                 if (config.ghImgRepoMode !== undefined) document.getElementById('gh-img-repo-mode').value = config.ghImgRepoMode;
                 if (config.ghImgRepo !== undefined) document.getElementById('gh-img-repo').value = config.ghImgRepo;
+                if (config.ghImgFolderMode !== undefined) document.getElementById('gh-img-folder-mode').value = config.ghImgFolderMode;
                 if (config.ghImgFolder !== undefined) document.getElementById('gh-img-folder').value = config.ghImgFolder;
                 if (config.ghImgBranch !== undefined) document.getElementById('gh-img-branch').value = config.ghImgBranch;
                 toggleImageProviderSettings();
