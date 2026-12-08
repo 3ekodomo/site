@@ -22,6 +22,7 @@
 
     <style>
         :root {
+            color-scheme: dark;
             --bg-color: #0b0f17; --text-color: #f1f5f9; --accent: #f43f5e;
             --accent-soft: rgba(244, 63, 94, 0.14);
             --panel-bg: #111827; --surface-elevated: #172033;
@@ -31,6 +32,7 @@
             --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.45);
         }
         body.theme-light {
+            color-scheme: light;
             --bg-color: #f8fafc; --text-color: #0f172a; --accent: #e11d48;
             --accent-soft: rgba(225, 29, 72, 0.10);
             --panel-bg: #ffffff; --surface-elevated: #f1f5f9;
@@ -39,7 +41,8 @@
             --shadow-sm: 0 1px 4px rgba(15, 23, 42, 0.06);
             --shadow-lg: 0 16px 32px rgba(15, 23, 42, 0.12);
         }
-        body.theme-black {
+        body.theme-amoled {
+            color-scheme: dark;
             --bg-color: #000000; --text-color: #e2e8f0; --accent: #f43f5e;
             --accent-soft: rgba(244, 63, 94, 0.16);
             --panel-bg: #080a0f; --surface-elevated: #11141c;
@@ -47,6 +50,44 @@
             --hover-bg: rgba(255, 255, 255, 0.06); --muted-text: #7c8799;
             --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
             --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.75);
+        }
+        body.theme-black {
+            color-scheme: dark;
+            --bg-color: #000000; --text-color: #f4f4f5; --accent: #f43f5e;
+            --accent-soft: rgba(244, 63, 94, 0.16);
+            --panel-bg: #000000; --surface-elevated: #000000;
+            --border-color: #1f1f1f; --border-strong: #333333;
+            --hover-bg: rgba(255, 255, 255, 0.07); --muted-text: #8e8e93;
+            --shadow-sm: none;
+            --shadow-lg: none;
+            background-image: none;
+        }
+        body.theme-black .navbar {
+            background-color: #000000;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+        body.theme-black .modal-overlay {
+            background: rgba(0, 0, 0, 0.86);
+        }
+        body.theme-black .modal-content,
+        body.theme-black .toast,
+        body.theme-black .menu-options {
+            border-color: #333333;
+        }
+        body.theme-black .btn-primary {
+            box-shadow: none;
+        }
+        body.theme-black .navbar button:hover,
+        body.theme-black .btn-secondary:hover,
+        body.theme-black .format-btn:hover {
+            background-color: #111111;
+        }
+        body.theme-black #viewer-container th {
+            background-color: #0a0a0a;
+        }
+        body.theme-black #viewer-container pre code.hljs {
+            background: transparent;
         }
 
         ::-webkit-scrollbar { width: 7px; height: 7px; }
@@ -534,7 +575,8 @@
                         <select id="theme-select">
                             <option value="theme-dark">Dark Mode</option>
                             <option value="theme-light">Light Mode</option>
-                            <option value="theme-black">AMOLED Black</option>
+                            <option value="theme-black">Black</option>
+                            <option value="theme-amoled">AMOLED</option>
                         </select>
                     </label>
                     <label style="flex-direction: column; align-items: flex-start; gap: 6px;">
@@ -803,8 +845,13 @@
         }
 
         function cycleTheme() {
-            const themes = ['theme-dark', 'theme-light', 'theme-black'];
-            const labels = { 'theme-dark': 'Dark Mode', 'theme-light': 'Light Mode', 'theme-black': 'AMOLED Black' };
+            const themes = ['theme-dark', 'theme-light', 'theme-black', 'theme-amoled'];
+            const labels = {
+                'theme-dark': 'Dark Mode',
+                'theme-light': 'Light Mode',
+                'theme-black': 'Black',
+                'theme-amoled': 'AMOLED'
+            };
             const select = document.getElementById('theme-select');
             const nextTheme = themes[(themes.indexOf(select.value) + 1) % themes.length];
             select.value = nextTheme;
