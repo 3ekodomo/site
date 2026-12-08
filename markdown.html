@@ -259,10 +259,10 @@
 
     <div id="toast-container"></div>
 
-    <!-- ImgBB Upload Modal -->
+    <!-- Image Upload Modal -->
     <div id="imgbb-modal" class="modal-overlay">
         <div class="modal-content" style="max-width: 800px; width: 90%;">
-            <h3 style="margin: 0;">Upload Local Images to ImgBB</h3>
+            <h3 id="img-modal-title" style="margin: 0;">Upload Local Images</h3>
             <div id="imgbb-loading" style="text-align: center; padding: 20px;">Fetching and compressing previews...</div>
             <div id="imgbb-preview-list" style="max-height: 50vh; overflow-y: auto; display: none; flex-direction: column; gap: 15px;"></div>
             <label style="margin-top: 10px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 8px;">
@@ -309,13 +309,31 @@
             </div>
 
             <input type="password" id="gh-token" placeholder="GitHub PAT Token">
-            <input type="text" id="gh-owner" placeholder="Repo Owner">
-            <input type="text" id="gh-repo" placeholder="Repo Name">
-            <input type="text" id="gh-branch" placeholder="Branch (e.g. main)" value="main">
+            <input type="text" id="gh-owner" placeholder="Repo Owner" oninput="updateImageTargetPreview()">
+            <input type="text" id="gh-repo" placeholder="Repo Name" oninput="updateImageTargetPreview()">
+            <input type="text" id="gh-branch" placeholder="Branch (e.g. main)" value="main" oninput="updateImageTargetPreview()">
             
-            <h4 style="margin: 6px 0 0 0;">Integrations</h4>
-            <input type="password" id="imgbb-key" placeholder="ImgBB API Key (Optional - supports Ctrl+V / Mobile image paste)">
-            <label><input type="checkbox" id="compress-images"> Compress images before ImgBB upload</label>
+            <h4 style="margin: 6px 0 0 0;">Image Upload</h4>
+            <label style="flex-direction: column; align-items: flex-start; gap: 5px;">
+                Upload Provider:
+                <select id="image-provider" onchange="toggleImageProviderSettings()">
+                    <option value="imgbb">ImgBB</option>
+                    <option value="github">GitHub Repo</option>
+                </select>
+            </label>
+            <div id="imgbb-settings" style="display: flex; flex-direction: column; gap: 10px;">
+                <input type="password" id="imgbb-key" placeholder="ImgBB API Key (Optional - supports Ctrl+V / Mobile image paste)">
+            </div>
+            <div id="github-img-settings" style="display: none; flex-direction: column; gap: 10px;">
+                <input type="text" id="gh-img-repo" placeholder="Repo or Repo/Folder (e.g. storeoff/foldername or storeoff)" oninput="updateImageTargetPreview()">
+                <input type="text" id="gh-img-branch" placeholder="Branch (optional; uses repo default branch)" oninput="updateImageTargetPreview()">
+                <label><input type="checkbox" id="gh-img-jsdelivr" checked onchange="updateImageTargetPreview()"> Use jsDelivr CDN URL</label>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                    <small id="gh-img-target-preview" style="opacity: 0.75; font-size: 12px; flex: 1; word-break: break-all;"></small>
+                    <button type="button" class="btn-secondary" style="padding: 5px 10px; font-size: 12px;" onclick="testImageRepoAccess()">Test Access</button>
+                </div>
+            </div>
+            <label><input type="checkbox" id="compress-images"> Compress images before upload</label>
 
             <div style="display: flex; gap: 15px; margin-top: 5px;">
                 <label style="flex: 1; flex-direction: column; align-items: flex-start; gap: 5px;">
@@ -374,7 +392,7 @@
                 <input type="file" id="mobile-img-input" accept="image/*" style="display: none;" onchange="if(this.files[0]) { handleDirectImageUpload(this.files[0]); this.value=''; }">
                 <button class="btn-secondary" onclick="pasteOrPickImage()" title="Paste image from clipboard or pick file">📋 Paste Img</button>
                 <button class="btn-secondary" onclick="toggleToc()" title="Table of Contents">📑 Outline</button>
-                <button class="btn-secondary" onclick="uploadLocalImagesToImgBB()" title="Upload local images to ImgBB">☁️ ImgBB</button>
+                <button class="btn-secondary" id="batch-upload-btn" onclick="uploadLocalImagesToImgBB()" title="Upload local images">☁️ Upload Imgs</button>
                 <button class="btn-secondary" onclick="toggleFullscreen()" title="Fullscreen">⛶</button>
                 <button class="btn-primary" onclick="saveFile()" title="Save to GitHub (Ctrl+S)">💾 Save</button>
             </div>
@@ -383,7 +401,7 @@
         <div class="note-workspace">
             <div id="editor-container">
                 <input type="text" id="filepath-input" class="search-bar" placeholder="File path (e.g. folder/filename.md)">
-                <textarea id="markdown-editor" placeholder="Write Markdown here... (Tip: Paste images with Ctrl+V or tap '📋 Paste Img' on mobile to upload to ImgBB)"></textarea>
+                <textarea id="markdown-editor" placeholder="Write Markdown here... (Tip: Paste images with Ctrl+V or tap '📋 Paste Img' on mobile to upload)"></textarea>
             </div>
             <div id="viewer-container"></div>
             <div id="toc-sidebar">
@@ -406,6 +424,131 @@
         function setStore(key, value) { localStorage.setItem(APP_PREFIX + key, value); }
         function getStore(key) { return localStorage.getItem(APP_PREFIX + key); }
         function getBranch() { return getStore('ghBranch') || 'main'; }
+        function getImageProvider() { return getStore('imageProvider') || 'imgbb'; }
+        function useJsDelivr() { return getStore('ghImgJsdelivr') !== 'false'; }
+
+        function parseRepoAndFolder(rawInput, fallbackRepo = '', owner = '') {
+            let cleaned = (rawInput || '').trim();
+            cleaned = cleaned.replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/,/g, '/').replace(/^\/+|\/+$/g, '');
+            if (!cleaned) {
+                return { repo: (fallbackRepo || '').trim(), folder: '' };
+            }
+            let parts = cleaned.split('/').map(p => p.trim()).filter(Boolean);
+            if (owner && parts.length >= 2 && parts[0].toLowerCase() === owner.trim().toLowerCase()) {
+                parts = parts.slice(1);
+            }
+            if (parts.length >= 3 && (parts[1] === 'tree' || parts[1] === 'blob')) {
+                parts = [parts[0], ...parts.slice(3)];
+            }
+            return {
+                repo: parts[0] || '',
+                folder: parts.slice(1).join('/')
+            };
+        }
+
+        function getTargetImageRepo() {
+            const owner = (getStore('ghOwner') || '').trim();
+            const mainRepo = (getStore('ghRepo') || '').trim();
+            const customBranch = (getStore('ghImgBranch') || '').trim();
+            const parsed = parseRepoAndFolder(getStore('ghImgRepo') || '', mainRepo, owner);
+            return {
+                owner,
+                repo: parsed.repo,
+                folder: parsed.folder,
+                branch: customBranch
+            };
+        }
+
+        function updateImageTargetPreview() {
+            const previewEl = document.getElementById('gh-img-target-preview');
+            if (!previewEl) return;
+            const rawOwner = (document.getElementById('gh-owner').value || '').trim();
+            const owner = rawOwner || '<owner>';
+            const mainRepo = (document.getElementById('gh-repo').value || '').trim() || '<repo>';
+            const rawInput = document.getElementById('gh-img-repo').value;
+            const parsed = parseRepoAndFolder(rawInput, mainRepo, rawOwner);
+            const rawBranch = (document.getElementById('gh-img-branch').value || '').trim();
+            const isJsDelivr = document.getElementById('gh-img-jsdelivr').checked;
+            const folderPrefix = parsed.folder ? `${parsed.folder}/` : '';
+
+            const previewUrl = isJsDelivr
+                ? `https://cdn.jsdelivr.net/gh/${owner}/${parsed.repo}${rawBranch ? '@' + rawBranch : ''}/${folderPrefix}MMHHDDMMYYYY-uid.png`
+                : `https://raw.githubusercontent.com/${owner}/${parsed.repo}/${rawBranch || '<branch>'}/${folderPrefix}MMHHDDMMYYYY-uid.png`;
+            previewEl.innerText = `URL: ${previewUrl}`;
+        }
+
+        function toggleImageProviderSettings() {
+            const provider = document.getElementById('image-provider').value;
+            document.getElementById('imgbb-settings').style.display = provider === 'imgbb' ? 'flex' : 'none';
+            document.getElementById('github-img-settings').style.display = provider === 'github' ? 'flex' : 'none';
+            updateImageTargetPreview();
+        }
+
+        async function testImageRepoAccess() {
+            const owner = (document.getElementById('gh-owner').value || '').trim();
+            const mainRepo = (document.getElementById('gh-repo').value || '').trim();
+            const token = (document.getElementById('gh-token').value || '').trim();
+            const parsed = parseRepoAndFolder(document.getElementById('gh-img-repo').value, mainRepo, owner);
+            const repo = parsed.repo;
+
+            if (!token || !owner || !repo) {
+                await customAlert("Enter GitHub PAT Token, Repo Owner, and Repo/Folder first.");
+                return;
+            }
+
+            try {
+                const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, {
+                    headers: { 'Accept': 'application/vnd.github.v3+json', 'Authorization': `token ${token}` }
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    const canPush = data.permissions ? data.permissions.push : 'unknown';
+                    let emptyStatus = '';
+                    try {
+                        const contentsRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents`, {
+                            headers: { 'Accept': 'application/vnd.github.v3+json', 'Authorization': `token ${token}` }
+                        });
+                        if (contentsRes.status === 404) {
+                            const cData = await contentsRes.json().catch(() => ({}));
+                            if ((cData?.message || '').toLowerCase().includes('empty')) {
+                                emptyStatus = `\nEmpty repo: Yes (0 commits; first upload will auto-initialize README.md)`;
+                            }
+                        }
+                    } catch (_) {}
+                    await customAlert(
+                        `Connected to ${owner}/${repo}!\n` +
+                        `Target folder: ${parsed.folder ? parsed.folder + '/' : '(root)'}\n` +
+                        `Default branch: ${data.default_branch}\n` +
+                        `Visibility: ${data.private ? 'Private' : 'Public'}\n` +
+                        `Push permission: ${canPush}${emptyStatus}`
+                    );
+                } else {
+                    const isFineGrained = token.startsWith('github_pat_');
+                    await customAlert(
+                        `Failed (${res.status}): ${data?.message || 'Error'}\n` +
+                        `Target: ${owner}/${repo}\n` +
+                        `Folder: ${parsed.folder ? parsed.folder + '/' : '(root)'}\n\n` +
+                        (isFineGrained
+                            ? `Check that repo "${repo}" exists under "${owner}" and is included in your Fine-Grained PAT (github_pat_...) Repository access with "Contents: Read and write".`
+                            : `Check that "${owner}/${repo}" exists and your PAT has the "repo" scope.`)
+                    );
+                }
+            } catch (err) {
+                await customAlert("Network error testing repo access: " + err.message);
+            }
+        }
+
+        function updateBatchUploadButton() {
+            const btn = document.getElementById('batch-upload-btn');
+            if (!btn) return;
+            if (getImageProvider() === 'github') {
+                btn.innerText = '☁️ GitHub';
+                btn.title = 'Upload local images to GitHub Repo';
+            } else {
+                btn.innerText = '☁️ ImgBB';
+                btn.title = 'Upload local images to ImgBB';
+            }
+        }
 
         let currentPath = [];
         let currentFileSha = null;
@@ -628,7 +771,13 @@
             document.getElementById('use-headings').checked = getStore('useHeadings') === 'true';
             document.getElementById('compress-images').checked = getStore('compressImages') === 'true';
             document.getElementById('gh-branch').value = getStore('ghBranch') || 'main';
+            document.getElementById('image-provider').value = getImageProvider();
             document.getElementById('imgbb-key').value = getStore('imgbbKey') || '';
+            document.getElementById('gh-img-repo').value = getStore('ghImgRepo') || '';
+            document.getElementById('gh-img-branch').value = getStore('ghImgBranch') || '';
+            document.getElementById('gh-img-jsdelivr').checked = useJsDelivr();
+            toggleImageProviderSettings();
+            updateBatchUploadButton();
             applyTheme();
 
             await routeFromUrl();
@@ -648,6 +797,7 @@
                 document.getElementById('gh-token').value = token;
                 document.getElementById('gh-owner').value = owner;
                 document.getElementById('gh-repo').value = repo;
+                updateImageTargetPreview();
             }
 
             const urlParams = new URLSearchParams(window.location.search);
@@ -792,13 +942,18 @@
             setStore('ghOwner', document.getElementById('gh-owner').value.trim());
             setStore('ghRepo', document.getElementById('gh-repo').value.trim());
             setStore('ghBranch', document.getElementById('gh-branch').value.trim() || 'main');
+            setStore('imageProvider', document.getElementById('image-provider').value);
             setStore('imgbbKey', document.getElementById('imgbb-key').value.trim());
+            setStore('ghImgRepo', document.getElementById('gh-img-repo').value.trim().replace(/^\/+|\/+$/g, ''));
+            setStore('ghImgBranch', document.getElementById('gh-img-branch').value.trim());
+            setStore('ghImgJsdelivr', document.getElementById('gh-img-jsdelivr').checked);
             setStore('theme', document.getElementById('theme-select').value);
             setStore('textSize', document.getElementById('text-size-select').value);
             setStore('hideAttachments', document.getElementById('hide-attachments').checked);
             setStore('onlyMd', document.getElementById('only-md').checked);
             setStore('useHeadings', document.getElementById('use-headings').checked);
             setStore('compressImages', document.getElementById('compress-images').checked);
+            updateBatchUploadButton();
             applyTheme();
             dirMemoryCache.clear();
             currentPath = [];
@@ -811,7 +966,11 @@
                 ghOwner: getStore('ghOwner') || '',
                 ghRepo: getStore('ghRepo') || '',
                 ghBranch: getStore('ghBranch') || 'main',
+                imageProvider: getImageProvider(),
                 imgbbKey: getStore('imgbbKey') || '',
+                ghImgRepo: getStore('ghImgRepo') || '',
+                ghImgBranch: getStore('ghImgBranch') || '',
+                ghImgJsdelivr: useJsDelivr(),
                 theme: getStore('theme') || 'theme-dark',
                 textSize: getStore('textSize') || '16px',
                 hideAttachments: getStore('hideAttachments') === 'true',
@@ -831,7 +990,12 @@
                 if (config.ghOwner !== undefined) document.getElementById('gh-owner').value = config.ghOwner;
                 if (config.ghRepo !== undefined) document.getElementById('gh-repo').value = config.ghRepo;
                 if (config.ghBranch !== undefined) document.getElementById('gh-branch').value = config.ghBranch;
+                if (config.imageProvider !== undefined) document.getElementById('image-provider').value = config.imageProvider;
                 if (config.imgbbKey !== undefined) document.getElementById('imgbb-key').value = config.imgbbKey;
+                if (config.ghImgRepo !== undefined) document.getElementById('gh-img-repo').value = config.ghImgRepo;
+                if (config.ghImgBranch !== undefined) document.getElementById('gh-img-branch').value = config.ghImgBranch;
+                if (config.ghImgJsdelivr !== undefined) document.getElementById('gh-img-jsdelivr').checked = config.ghImgJsdelivr;
+                toggleImageProviderSettings();
                 if (config.theme !== undefined) document.getElementById('theme-select').value = config.theme;
                 if (config.textSize !== undefined) document.getElementById('text-size-select').value = config.textSize;
                 if (config.hideAttachments !== undefined) document.getElementById('hide-attachments').checked = config.hideAttachments;
@@ -1275,7 +1439,12 @@
             const tempDiv = document.createElement('div');
             tempDiv.innerHTML = sanitizedHtml;
             
-            // Handle relative repository media
+            // Handle relative repository media & private raw.githubusercontent.com / jsDelivr fallback
+            const owner = getStore('ghOwner');
+            const token = getStore('ghToken');
+            const rawPrefix = 'https://raw.githubusercontent.com/';
+            const jsdelivrPrefix = 'https://cdn.jsdelivr.net/gh/';
+
             tempDiv.querySelectorAll('img, video, audio, source').forEach(el => {
                 const src = el.getAttribute('src');
                 if (src && !src.startsWith('http') && !src.startsWith('data:') && !src.startsWith('blob:')) {
@@ -1288,6 +1457,69 @@
                     el.removeAttribute('src');
                     el.setAttribute('data-path', resolvedPath);
                     el.classList.add('auth-media');
+                } else if (src && (src.startsWith(rawPrefix) || src.startsWith(jsdelivrPrefix)) && el.tagName === 'IMG') {
+                    if (mediaBlobCache.has(src)) {
+                        el.src = mediaBlobCache.get(src);
+                    } else if (owner && token) {
+                        el.onerror = async () => {
+                            el.onerror = null;
+                            const cleanSrc = src.split('?')[0];
+                            const targetImg = getTargetImageRepo();
+                            let urlOwner, urlRepo, urlBranch = '', encodedApiPath;
+
+                            if (cleanSrc.startsWith(jsdelivrPrefix)) {
+                                const parts = cleanSrc.slice(jsdelivrPrefix.length).split('/');
+                                if (parts.length < 3) return;
+                                urlOwner = parts[0];
+                                const repoAndBranch = parts[1];
+                                if (repoAndBranch.includes('@')) {
+                                    const atIdx = repoAndBranch.indexOf('@');
+                                    urlRepo = repoAndBranch.slice(0, atIdx);
+                                    urlBranch = repoAndBranch.slice(atIdx + 1);
+                                } else {
+                                    urlRepo = repoAndBranch;
+                                }
+                                encodedApiPath = parts.slice(2).join('/');
+                            } else {
+                                const rest = cleanSrc.slice(rawPrefix.length);
+                                const targetBranch = targetImg.branch || '';
+                                const configuredPrefix = targetBranch
+                                    ? `${encodeURIComponent(targetImg.owner)}/${encodeURIComponent(targetImg.repo)}/${targetBranch.split('/').map(encodeURIComponent).join('/')}/`
+                                    : '';
+
+                                if (targetImg.owner && targetImg.repo && configuredPrefix && rest.startsWith(configuredPrefix)) {
+                                    urlOwner = encodeURIComponent(targetImg.owner);
+                                    urlRepo = encodeURIComponent(targetImg.repo);
+                                    urlBranch = encodeURIComponent(targetBranch);
+                                    encodedApiPath = rest.slice(configuredPrefix.length);
+                                } else {
+                                    const parts = rest.split('/');
+                                    if (parts.length < 4) return;
+                                    [urlOwner, urlRepo, urlBranch] = parts;
+                                    encodedApiPath = parts.slice(3).join('/');
+                                }
+                            }
+
+                            const decodedOwner = decodeURIComponent(urlOwner).toLowerCase();
+                            if (decodedOwner !== owner.toLowerCase() && decodedOwner !== (targetImg.owner || '').toLowerCase()) return;
+
+                            try {
+                                const refQuery = urlBranch ? `?ref=${urlBranch}` : '';
+                                const res = await fetch(`https://api.github.com/repos/${urlOwner}/${urlRepo}/contents/${encodedApiPath}${refQuery}`, {
+                                    headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3.raw' }
+                                });
+                                if (res.ok) {
+                                    const rawBlob = await res.blob();
+                                    const ext = encodedApiPath.split('.').pop().toLowerCase();
+                                    const mimeTypes = { 'png': 'image/png', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'gif': 'image/gif', 'webp': 'image/webp', 'svg': 'image/svg+xml' };
+                                    const blob = new Blob([rawBlob], { type: mimeTypes[ext] || 'image/png' });
+                                    const objectUrl = URL.createObjectURL(blob);
+                                    mediaBlobCache.set(src, objectUrl);
+                                    el.src = objectUrl;
+                                }
+                            } catch (e) { console.error("Error fetching private raw image:", e); }
+                        };
+                    }
                 }
             });
 
@@ -1361,18 +1593,198 @@
             sidebar.style.display = sidebar.style.display === 'block' ? 'none' : 'block';
         }
 
+        function generateScreenshotFilename() {
+            const now = new Date();
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const hh = String(now.getHours()).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const yyyy = String(now.getFullYear());
+            const uid = (typeof crypto !== 'undefined' && crypto.randomUUID)
+                ? crypto.randomUUID().replace(/-/g, '').slice(0, 8)
+                : Math.random().toString(36).slice(2, 10);
+            return `${mm}${hh}${dd}${month}${yyyy}-${uid}.png`;
+        }
+
+        function base64ToBlob(base64, mimeType = 'image/png') {
+            const binString = atob(base64);
+            const bytes = new Uint8Array(binString.length);
+            for (let i = 0; i < binString.length; i++) {
+                bytes[i] = binString.charCodeAt(i);
+            }
+            return new Blob([bytes], { type: mimeType });
+        }
+
+        function validateImageUploadConfig() {
+            const provider = getImageProvider();
+            if (provider === 'github') {
+                const token = getStore('ghToken');
+                const target = getTargetImageRepo();
+                if (!token || !target.owner || !target.repo) {
+                    return "Configure GitHub PAT Token, Owner, and Image Repo (or Main Repo) in Settings!";
+                }
+            } else {
+                if (!getStore('imgbbKey')) {
+                    return "Add an ImgBB API Key in Settings first!";
+                }
+            }
+            return null;
+        }
+
+        async function uploadImageByProvider(base64Content, fileName) {
+            const provider = getImageProvider();
+            if (provider === 'github') {
+                const token = (getStore('ghToken') || '').trim();
+                const target = getTargetImageRepo();
+                if (!token || !target.owner || !target.repo) {
+                    throw new Error('Configure GitHub PAT Token, Owner, and Image Repo in Settings.');
+                }
+
+                const targetPath = target.folder ? `${target.folder}/${fileName}` : fileName;
+                const encodedPath = targetPath.split('/').map(encodeURIComponent).join('/');
+                const putHeaders = { ...getApiHeaders(), 'Content-Type': 'application/json' };
+                const basePayload = {
+                    message: `Upload image ${fileName}`,
+                    content: base64Content
+                };
+                if (target.branch) basePayload.branch = target.branch;
+
+                const repoBaseUrl = `https://api.github.com/repos/${encodeURIComponent(target.owner)}/${encodeURIComponent(target.repo)}`;
+                const apiUrl = `${repoBaseUrl}/contents/${encodedPath}`;
+
+                async function sendPut(url, payload) {
+                    const response = await fetch(url, {
+                        method: 'PUT',
+                        headers: putHeaders,
+                        body: JSON.stringify(payload)
+                    });
+                    const rawText = await response.text().catch(() => '');
+                    let parsed = {};
+                    try { parsed = rawText ? JSON.parse(rawText) : {}; } catch (_) {}
+                    return { response, data: parsed, rawText };
+                }
+
+                let { response: res, data, rawText } = await sendPut(apiUrl, basePayload);
+
+                // GitHub Contents API often returns 500 or 409 on empty repos (0 commits) or when branch is needed
+                if (!res.ok && (res.status === 500 || res.status === 409)) {
+                    let isEmptyRepo = false;
+                    try {
+                        const contentsRes = await fetch(`${repoBaseUrl}/contents`, { headers: getApiHeaders() });
+                        if (contentsRes.status === 404) {
+                            const cData = await contentsRes.json().catch(() => ({}));
+                            if ((cData?.message || '').toLowerCase().includes('empty')) {
+                                isEmptyRepo = true;
+                            }
+                        }
+                    } catch (_) {}
+
+                    if (isEmptyRepo) {
+                        const initResult = await sendPut(`${repoBaseUrl}/contents/README.md`, {
+                            message: 'Initialize repository',
+                            content: encodeBase64UTF8(`# ${target.repo}\n`)
+                        });
+                        if (initResult.response.ok) {
+                            ({ response: res, data, rawText } = await sendPut(apiUrl, basePayload));
+                        }
+                    } else if (!target.branch) {
+                        try {
+                            const repoRes = await fetch(repoBaseUrl, { headers: getApiHeaders() });
+                            if (repoRes.ok) {
+                                const repoInfo = await repoRes.json().catch(() => ({}));
+                                if (repoInfo?.default_branch) {
+                                    ({ response: res, data, rawText } = await sendPut(apiUrl, {
+                                        ...basePayload,
+                                        branch: repoInfo.default_branch
+                                    }));
+                                }
+                            }
+                        } catch (_) {}
+                    }
+                }
+
+                if (!res.ok) {
+                    if (res.status === 403) {
+                        const isFineGrained = token.startsWith('github_pat_');
+                        throw new Error(
+                            `Permission denied (403) uploading to "${target.owner}/${target.repo}": ${data?.message || 'Forbidden'}. ` +
+                            (isFineGrained
+                                ? `Grant your Fine-Grained PAT "Contents: Read and write" access to "${target.repo}".`
+                                : `Ensure your PAT has the "repo" scope.`)
+                        );
+                    }
+                    if (res.status === 404) {
+                        let repoStatus = null;
+                        let repoInfo = null;
+                        try {
+                            const repoRes = await fetch(repoBaseUrl, { headers: getApiHeaders() });
+                            repoStatus = repoRes.status;
+                            if (repoRes.ok) repoInfo = await repoRes.json();
+                        } catch (_) {}
+
+                        if (repoStatus === 404) {
+                            throw new Error(`Repository "${target.owner}/${target.repo}" not found, or your GitHub PAT token does not have access to it.`);
+                        }
+                        if (repoInfo && target.branch && repoInfo.default_branch && target.branch !== repoInfo.default_branch) {
+                            throw new Error(`Branch "${target.branch}" not found in "${target.owner}/${target.repo}" (default branch is "${repoInfo.default_branch}"). Clear Image Repo Branch in Settings or set it to "${repoInfo.default_branch}".`);
+                        }
+                        throw new Error(`Not Found when uploading to "${target.owner}/${target.repo}/${targetPath}". Verify repo name, branch, and PAT write permissions.`);
+                    }
+                    const detail = data?.message || (rawText ? rawText.slice(0, 180) : '');
+                    throw new Error(`GitHub upload failed (${res.status}) for "${target.owner}/${target.repo}/${targetPath}"${detail ? `: ${detail}` : ''}`);
+                }
+
+                let resolvedBranch = target.branch;
+                if (!resolvedBranch && data?.content?.download_url) {
+                    const rawClean = data.content.download_url.split('?')[0];
+                    const rawParts = rawClean.replace('https://raw.githubusercontent.com/', '').split('/');
+                    const pathSegCount = targetPath.split('/').length;
+                    if (rawParts.length > 2 + pathSegCount) {
+                        resolvedBranch = decodeURIComponent(rawParts.slice(2, rawParts.length - pathSegCount).join('/'));
+                    }
+                }
+
+                if (useJsDelivr()) {
+                    const branchPart = resolvedBranch
+                        ? `@${resolvedBranch.split('/').map(encodeURIComponent).join('/')}`
+                        : '';
+                    return `https://cdn.jsdelivr.net/gh/${encodeURIComponent(target.owner)}/${encodeURIComponent(target.repo)}${branchPart}/${encodedPath}`;
+                }
+
+                if (data?.content?.download_url) {
+                    return data.content.download_url.split('?')[0];
+                }
+                const fallbackBranch = resolvedBranch || 'main';
+                const branchPath = fallbackBranch.split('/').map(encodeURIComponent).join('/');
+                return `https://raw.githubusercontent.com/${encodeURIComponent(target.owner)}/${encodeURIComponent(target.repo)}/${branchPath}/${encodedPath}`;
+            } else {
+                const imgbbKey = getStore('imgbbKey');
+                if (!imgbbKey) throw new Error('ImgBB API Key is missing in Settings.');
+                const formData = new FormData();
+                formData.append('key', imgbbKey);
+                formData.append('image', base64Content);
+                formData.append('name', fileName);
+
+                const res = await fetch('https://api.imgbb.com/1/upload', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data?.error?.message || 'Upload failed');
+                return data.data.url;
+            }
+        }
+
         // Reusable Direct Image Upload Helper (Desktop Ctrl+V, Mobile Paste Button, Gboard IME & File Picker)
         async function handleDirectImageUpload(fileOrBlob) {
             const editor = document.getElementById('markdown-editor');
-            const imgbbKey = getStore('imgbbKey');
-            if (!imgbbKey) {
-                showToast("Add an ImgBB API Key in Settings to paste images directly!");
+            const configErr = validateImageUploadConfig();
+            if (configErr) {
+                showToast(configErr);
                 return;
             }
 
             if (noteMode === 'view') setNoteMode('edit');
 
-            const placeholder = `![Uploading ${fileOrBlob.name || 'image'}...]()`;
+            const fileName = generateScreenshotFilename();
+            const placeholder = `![Uploading ${fileName}...]()`;
             insertAtCursor(editor, placeholder);
 
             try {
@@ -1380,18 +1792,18 @@
                 const doCompress = getStore('compressImages') === 'true';
                 const finalBase64 = doCompress ? await compressBase64Image(base64, 0.8, 1920) : base64;
 
-                const formData = new FormData();
-                formData.append('key', imgbbKey);
-                formData.append('image', finalBase64);
+                const imageUrl = await uploadImageByProvider(finalBase64, fileName);
+                if (getImageProvider() === 'github') {
+                    const previewBlob = base64ToBlob(finalBase64, doCompress ? 'image/jpeg' : (fileOrBlob.type || 'image/png'));
+                    mediaBlobCache.set(imageUrl, URL.createObjectURL(previewBlob));
+                    showToast(`Image uploaded to GitHub (${fileName})!`);
+                } else {
+                    showToast("Image uploaded to ImgBB!");
+                }
 
-                const res = await fetch('https://api.imgbb.com/1/upload', { method: 'POST', body: formData });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data?.error?.message || 'Upload failed');
-
-                editor.value = editor.value.replace(placeholder, `![image](${data.data.url})`);
+                editor.value = editor.value.replace(placeholder, `![image](${imageUrl})`);
                 setDirty(true);
                 if (noteMode === 'split') renderMarkdownPreview();
-                showToast("Image uploaded to ImgBB!");
             } catch (err) {
                 editor.value = editor.value.replace(placeholder, '');
                 await customAlert("Image upload failed: " + err.message);
@@ -1554,8 +1966,13 @@
         }
 
         async function uploadLocalImagesToImgBB() {
-            const imgbbKey = getStore('imgbbKey');
-            if (!imgbbKey) { await customAlert("Please add your ImgBB API Key in Settings first."); showView('settings'); return; }
+            const configErr = validateImageUploadConfig();
+            if (configErr) { await customAlert(configErr); showView('settings'); return; }
+
+            const provider = getImageProvider();
+            document.getElementById('img-modal-title').innerText = provider === 'github'
+                ? 'Upload Local Images to GitHub Repo'
+                : 'Upload Local Images to ImgBB';
 
             const editor = document.getElementById('markdown-editor');
             let content = editor.value;
@@ -1648,7 +2065,7 @@
             const btn = document.getElementById('imgbb-confirm-btn');
             btn.disabled = true;
             const doCompress = document.getElementById('imgbb-compress-checkbox').checked;
-            const imgbbKey = getStore('imgbbKey');
+            const provider = getImageProvider();
 
             let content = document.getElementById('markdown-editor').value;
             let successCount = 0; let failCount = 0;
@@ -1661,15 +2078,17 @@
                 btn.innerText = `Uploading ${i+1}/${imgbbUploadQueue.length}...`;
 
                 let base64ToUpload = (doCompress && item.compressedBase64) ? item.compressedBase64 : item.originalBase64;
-                let fileName = (doCompress && item.compressedBase64) ? item.fileName.replace(/\.[^/.]+$/, ".jpg") : item.fileName;
+                let fileName = provider === 'github'
+                    ? generateScreenshotFilename()
+                    : ((doCompress && item.compressedBase64) ? item.fileName.replace(/\.[^/.]+$/, ".jpg") : item.fileName);
 
                 try {
-                    const formData = new FormData();
-                    formData.append('key', imgbbKey); formData.append('image', base64ToUpload); formData.append('name', fileName);
-                    const imgbbRes = await fetch('https://api.imgbb.com/1/upload', { method: 'POST', body: formData });
-                    if (!imgbbRes.ok) throw new Error("Upload Failed");
-                    const imgbbData = await imgbbRes.json();
-                    content = content.replace(item.fullMatch, `![${item.altText}](${imgbbData.data.url})`);
+                    const uploadedUrl = await uploadImageByProvider(base64ToUpload, fileName);
+                    if (provider === 'github') {
+                        const previewBlob = base64ToBlob(base64ToUpload, doCompress ? 'image/jpeg' : 'image/png');
+                        mediaBlobCache.set(uploadedUrl, URL.createObjectURL(previewBlob));
+                    }
+                    content = content.replace(item.fullMatch, `![${item.altText}](${uploadedUrl})`);
                     successCount++;
                 } catch(e) { failCount++; }
             }
