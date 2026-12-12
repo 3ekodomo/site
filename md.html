@@ -284,6 +284,30 @@
             display: inline-flex; align-items: center; gap: 4px;
         }
         .format-btn:hover { background: var(--hover-bg); color: var(--text-color); border-color: var(--border-color); }
+        .format-btn.active { background: var(--accent-soft); color: var(--accent); border-color: rgba(244, 63, 94, 0.35); }
+        .format-divider { width: 1px; height: 18px; background: var(--border-color); margin: 0 2px; flex-shrink: 0; }
+        .find-replace-bar {
+            display: flex; flex-direction: column; gap: 6px;
+            padding: 8px 10px; margin-bottom: 10px; flex-shrink: 0;
+            background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 12px;
+        }
+        .find-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .find-row input {
+            flex: 1; min-width: 140px; padding: 6px 10px; border-radius: 8px;
+            background: var(--bg-color); border: 1px solid var(--border-color); color: var(--text-color);
+            font-family: 'JetBrains Mono', monospace; font-size: 12.5px; outline: none;
+        }
+        .find-row input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+        .find-count {
+            font-size: 11.5px; color: var(--muted-text); font-family: 'JetBrains Mono', monospace;
+            min-width: 44px; text-align: center;
+        }
+        .draft-banner {
+            display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+            padding: 8px 14px; margin-bottom: 10px; border-radius: 12px; flex-shrink: 0;
+            background: var(--accent-soft); border: 1px solid rgba(244, 63, 94, 0.35); font-size: 13px;
+        }
+        .draft-banner-actions { display: flex; align-items: center; gap: 8px; }
         .editor-status-bar {
             display: flex; align-items: center; justify-content: space-between; gap: 10px;
             padding: 6px 12px; margin-top: 8px; flex-shrink: 0;
@@ -341,11 +365,32 @@
         .note-workspace {
             display: flex; gap: 16px; flex-grow: 1; min-height: 0; position: relative;
         }
+        .note-workspace.split-active { gap: 0; }
+        .split-resizer {
+            display: none; width: 14px; flex: 0 0 14px; cursor: col-resize;
+            align-items: center; justify-content: center; user-select: none; position: relative;
+        }
+        .note-workspace.split-active .split-resizer { display: flex; }
+        .split-resizer::after {
+            content: ''; width: 4px; height: 42px; border-radius: 999px;
+            background: var(--border-strong); transition: background-color 0.15s, height 0.15s;
+        }
+        .split-resizer:hover::after, .split-resizer.dragging::after {
+            background: var(--accent); height: 64px;
+        }
         #viewer-container, #editor-container {
             flex: 1; background-color: var(--panel-bg);
             border: 1px solid var(--border-color); border-radius: 14px;
             padding: 28px 34px; overflow-y: auto; overflow-x: hidden;
-            box-shadow: var(--shadow-sm); line-height: 1.72;
+            box-shadow: var(--shadow-sm); line-height: 1.72; min-width: 0;
+        }
+        #viewer-container { cursor: text; position: relative; }
+        #viewer-container a, #viewer-container button, #viewer-container input, #viewer-container summary, #viewer-container spoiler { cursor: pointer; }
+        body.split-mode-active #viewer-container .active-preview-block {
+            background: color-mix(in srgb, var(--accent-soft) 50%, transparent);
+            box-shadow: -8px 0 0 0 var(--accent);
+            border-radius: 4px;
+            transition: background-color 0.12s ease;
         }
         #editor-container {
             display: none; padding: 0; background: transparent; border: none;
@@ -641,6 +686,10 @@
                     <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                     <span>Paste Img</span>
                 </button>
+                <button class="btn-secondary btn-icon active hide-mobile" id="sync-scroll-btn" style="display: none;" onclick="toggleSyncScroll()" title="Toggle Editor-Preview Sync">
+                    <svg class="icon" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                    <span>Sync</span>
+                </button>
                 <button class="btn-secondary btn-icon" onclick="toggleToc()" title="Table of Contents">
                     <svg class="icon" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
                     <span>Outline</span>
@@ -659,32 +708,68 @@
             </div>
         </div>
 
-        <div class="note-workspace">
+        <div id="draft-banner" class="draft-banner">
+            <span id="draft-banner-text">Unsaved local draft found.</span>
+            <div class="draft-banner-actions">
+                <button type="button" class="btn-primary" style="padding: 5px 11px; font-size: 12px;" onclick="restoreLocalDraft()">Restore Draft</button>
+                <button type="button" class="btn-secondary" style="padding: 5px 11px; font-size: 12px;" onclick="dismissLocalDraft()">Discard</button>
+            </div>
+        </div>
+
+        <div class="note-workspace" id="note-workspace">
             <div id="editor-container">
                 <input type="text" id="filepath-input" class="search-bar" placeholder="File path (e.g. folder/filename.md)">
                 <div class="format-bar" aria-label="Markdown Formatting">
                     <button type="button" class="format-btn" onclick="applyMarkdownFormat('bold')" title="Bold (Ctrl+B)"><strong>B</strong></button>
                     <button type="button" class="format-btn" onclick="applyMarkdownFormat('italic')" title="Italic (Ctrl+I)"><em>I</em></button>
-                    <button type="button" class="format-btn" onclick="applyMarkdownFormat('heading')" title="Heading">H2</button>
+                    <button type="button" class="format-btn" onclick="applyMarkdownFormat('strike')" title="Strikethrough"><s>S</s></button>
+                    <button type="button" class="format-btn" onclick="applyMarkdownFormat('heading')" title="Heading (cycle H1-H3)">H</button>
+                    <span class="format-divider"></span>
                     <button type="button" class="format-btn" onclick="applyMarkdownFormat('code')" title="Inline / Block Code">
                         <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
                     </button>
-                    <button type="button" class="format-btn" onclick="applyMarkdownFormat('link')" title="Link">
+                    <button type="button" class="format-btn" onclick="applyMarkdownFormat('link')" title="Link (Ctrl+K)">
                         <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                     </button>
+                    <button type="button" class="format-btn" onclick="applyMarkdownFormat('ul')" title="Bullet List">• List</button>
+                    <button type="button" class="format-btn" onclick="applyMarkdownFormat('ol')" title="Numbered List">1. List</button>
                     <button type="button" class="format-btn" onclick="applyMarkdownFormat('checklist')" title="Task List">
                         <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                     </button>
                     <button type="button" class="format-btn" onclick="applyMarkdownFormat('quote')" title="Blockquote">
                         <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg>
                     </button>
+                    <button type="button" class="format-btn" onclick="applyMarkdownFormat('table')" title="Insert Table">Table</button>
+                    <button type="button" class="format-btn" onclick="applyMarkdownFormat('math')" title="LaTeX Math">∑</button>
+                    <button type="button" class="format-btn" onclick="applyMarkdownFormat('hr')" title="Horizontal Rule">—</button>
+                    <span class="format-divider"></span>
+                    <button type="button" class="format-btn" id="find-toggle-btn" onclick="toggleFindBar()" title="Find & Replace (Ctrl+F)">
+                        <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    </button>
+                </div>
+                <div id="find-replace-bar" class="find-replace-bar" style="display: none;">
+                    <div class="find-row">
+                        <input type="text" id="find-input" placeholder="Find in note..." oninput="updateFindMatches()" onkeydown="handleFindKeydown(event)">
+                        <span id="find-count" class="find-count">0/0</span>
+                        <button type="button" class="format-btn" id="find-case-btn" onclick="toggleFindCase()" title="Match Case">Aa</button>
+                        <button type="button" class="format-btn" onclick="findNext(-1)" title="Previous Match (Shift+Enter)">↑</button>
+                        <button type="button" class="format-btn" onclick="findNext(1)" title="Next Match (Enter)">↓</button>
+                        <button type="button" class="format-btn" onclick="toggleReplaceRow()" title="Toggle Replace">⇄</button>
+                        <button type="button" class="format-btn" onclick="closeFindBar()" title="Close (Esc)">✕</button>
+                    </div>
+                    <div class="find-row" id="replace-row" style="display: none;">
+                        <input type="text" id="replace-input" placeholder="Replace with..." onkeydown="handleReplaceKeydown(event)">
+                        <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 12px;" onclick="replaceCurrentMatch()">Replace</button>
+                        <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 12px;" onclick="replaceAllMatches()">All</button>
+                    </div>
                 </div>
                 <textarea id="markdown-editor" placeholder="Write Markdown here... (Paste or drop images, or click 'Paste Img')"></textarea>
                 <div class="editor-status-bar">
-                    <span id="editor-stats">0 words · 0 chars · 1 min read</span>
-                    <span>Ctrl+S save · Ctrl+E mode</span>
+                    <span id="editor-stats">0 words · 0 chars · 1 min read · Ln 1, Col 1</span>
+                    <span>Ctrl+S save · Ctrl+E mode · Ctrl+F find</span>
                 </div>
             </div>
+            <div id="split-resizer" class="split-resizer" title="Drag to resize · Double-click to reset"></div>
             <div id="viewer-container"></div>
             <div id="toc-sidebar">
                 <h4>Outline</h4>
@@ -865,6 +950,10 @@
         let currentFilePath = "";
         let noteMode = 'view'; // 'view' | 'edit' | 'split'
         let isDirty = false;
+        let syncScrollEnabled = getStore('syncScroll') !== 'false';
+        let splitRatio = parseFloat(getStore('splitRatio')) || 50;
+        let pendingDraftData = null;
+        let draftSaveTimer = null;
         let directoryData = [];
         let activeHeadingController = null;
 
@@ -987,7 +1076,156 @@
         async function customConfirm(msg) { return await showCustomModal(msg, 'confirm'); }
         async function customPrompt(msg, def) { return await showCustomModal(msg, 'prompt', def); }
 
+        function buildLineStarts(text) {
+            const starts = [0];
+            for (let i = 0; i < text.length; i++) {
+                if (text.charCodeAt(i) === 10) starts.push(i + 1);
+            }
+            return starts;
+        }
+
+        function charIndexToLine(lineStarts, idx) {
+            let lo = 0, hi = lineStarts.length - 1;
+            while (lo <= hi) {
+                const mid = (lo + hi) >> 1;
+                if (lineStarts[mid] <= idx) lo = mid + 1;
+                else hi = mid - 1;
+            }
+            return Math.max(0, hi);
+        }
+
+        function annotateTokenList(tokens, source, startAt, endLimit, lineStarts, isBlockquote = false) {
+            let cursor = startAt;
+            for (const token of tokens) {
+                if (!token || typeof token !== 'object') continue;
+                const raw = typeof token.raw === 'string' ? token.raw : '';
+                let tStart = cursor;
+                let tEnd = cursor;
+
+                if (raw) {
+                    if (!isBlockquote && source.startsWith(raw, cursor)) {
+                        tStart = cursor;
+                        tEnd = Math.min(endLimit, cursor + raw.length);
+                    } else {
+                        let found = !isBlockquote ? source.indexOf(raw, cursor) : -1;
+                        if (found !== -1 && found < endLimit) {
+                            tStart = found;
+                            tEnd = Math.min(endLimit, found + raw.length);
+                        } else {
+                            const firstNonEmpty = raw.split('\n').find(l => l.trim().length > 0);
+                            if (firstNonEmpty) {
+                                const probe = firstNonEmpty.trim();
+                                const idx = source.indexOf(probe, cursor);
+                                if (idx !== -1 && idx < endLimit) {
+                                    const lineStartIdx = source.lastIndexOf('\n', idx) + 1;
+                                    tStart = Math.max(cursor, lineStartIdx);
+                                    tEnd = Math.min(endLimit, tStart + raw.length);
+                                } else {
+                                    tStart = cursor;
+                                    tEnd = Math.min(endLimit, cursor + raw.length);
+                                }
+                            } else {
+                                tStart = cursor;
+                                tEnd = Math.min(endLimit, cursor + raw.length);
+                            }
+                        }
+                    }
+                    cursor = Math.max(cursor, tEnd);
+                }
+
+                token._charStart = tStart;
+                token._charEnd = tEnd;
+                token._lineStart = charIndexToLine(lineStarts, tStart);
+                token._lineEnd = charIndexToLine(lineStarts, Math.max(tStart, tEnd - 1));
+
+                if (token.type === 'list' && Array.isArray(token.items)) {
+                    let itemCursor = tStart;
+                    for (const item of token.items) {
+                        const itemRaw = item.raw || '';
+                        let iStart = itemCursor;
+                        if (itemRaw) {
+                            const idx = source.indexOf(itemRaw, itemCursor);
+                            if (idx !== -1 && idx < tEnd) iStart = idx;
+                        }
+                        const iEnd = Math.min(tEnd, iStart + itemRaw.length);
+                        item._charStart = iStart;
+                        item._charEnd = iEnd;
+                        item._lineStart = charIndexToLine(lineStarts, iStart);
+                        item._lineEnd = charIndexToLine(lineStarts, Math.max(iStart, iEnd - 1));
+                        if (Array.isArray(item.tokens)) {
+                            annotateTokenList(item.tokens, source, iStart, iEnd, lineStarts, false);
+                        }
+                        itemCursor = Math.max(itemCursor, iEnd);
+                    }
+                } else if (token.type === 'blockquote' && Array.isArray(token.tokens)) {
+                    annotateTokenList(token.tokens, source, tStart, tEnd, lineStarts, true);
+                } else if (Array.isArray(token.tokens)) {
+                    annotateTokenList(token.tokens, source, tStart, tEnd, lineStarts, isBlockquote);
+                }
+            }
+        }
+
+        function injectSourceAttrs(html, token) {
+            if (!html || !token || typeof token._charStart !== 'number') return html;
+            const attrs = ` data-line="${token._lineStart}" data-line-end="${token._lineEnd}" data-char-start="${token._charStart}" data-char-end="${token._charEnd}"`;
+            return html.replace(/^\s*<([a-zA-Z0-9-]+)/, `<$1${attrs}`);
+        }
+
         const renderer = new marked.Renderer();
+        const baseProto = marked.Renderer.prototype;
+        ['heading', 'paragraph', 'blockquote', 'code', 'list', 'listitem', 'hr'].forEach((method) => {
+            renderer[method] = function() {
+                const out = baseProto[method].apply(this, arguments);
+                const tok = arguments[0];
+                if (tok && typeof tok === 'object' && typeof tok._charStart === 'number') {
+                    return injectSourceAttrs(out, tok);
+                }
+                return out;
+            };
+        });
+
+        renderer.table = function() {
+            let out = baseProto.table.apply(this, arguments);
+            const tok = arguments[0];
+            if (tok && typeof tok === 'object' && typeof tok._charStart === 'number') {
+                out = injectSourceAttrs(out, tok);
+                const rawLines = (tok.raw || '').split('\n');
+                const rowOffsets = [];
+                let off = tok._charStart;
+                for (let i = 0; i < rawLines.length; i++) {
+                    const lineLen = rawLines[i].length;
+                    rowOffsets.push({
+                        start: off,
+                        end: off + lineLen,
+                        line: tok._lineStart + i
+                    });
+                    off += lineLen + 1;
+                }
+                let trIndex = 0;
+                out = out.replace(/<tr>/g, () => {
+                    // Row 0 is thead, row 1 in raw markdown is separator |---|, body rows start at index 2
+                    const rawRowIdx = trIndex === 0 ? 0 : trIndex + 1;
+                    trIndex++;
+                    const meta = rowOffsets[rawRowIdx];
+                    if (!meta) return '<tr>';
+                    return `<tr data-line="${meta.line}" data-line-end="${meta.line}" data-char-start="${meta.start}" data-char-end="${meta.end}">`;
+                });
+            }
+            return out;
+        };
+
+        renderer.html = function() {
+            const out = baseProto.html.apply(this, arguments);
+            const tok = arguments[0];
+            if (tok && typeof tok === 'object' && tok.block && typeof tok._charStart === 'number') {
+                const trimmed = (out || '').trim();
+                if (trimmed.startsWith('<') && !trimmed.startsWith('</') && !trimmed.startsWith('<!')) {
+                    return injectSourceAttrs(out, tok);
+                }
+            }
+            return out;
+        };
+
         renderer.link = function(token) {
             let href = typeof token === 'object' ? token.href : arguments[0];
             let title = (typeof token === 'object' ? token.title : arguments[1]) || '';
@@ -1016,7 +1254,7 @@
 
         const sanitizeOptions = {
             ADD_TAGS: ['video', 'audio', 'source', 'track', 'iframe', 'div', 'span', 'details', 'summary', 'kbd', 'br', 'hr', 'table', 'tr', 'td', 'th', 'thead', 'tbody', 'style', 'font', 'center', 'strike', 'u', 'mark', 'sub', 'sup', 'abbr', 'b', 'i', 'strong', 'em', 'del', 'ins', 'math', 'mi', 'mo', 'mn', 'ms', 'mspace', 'mtext', 'menclose', 'merror', 'mfenced', 'mfrac', 'mpadded', 'mphantom', 'mroot', 'mrow', 'msqrt', 'mstyle', 'mmultiscripts', 'mover', 'mprescripts', 'msub', 'msubsup', 'msup', 'munder', 'munderover', 'none', 'maligngroup', 'malignmark', 'mtable', 'mtd', 'mtr', 'mlongdiv', 'mscarries', 'mscarry', 'msgroup', 'msline', 'msrow', 'semantics', 'annotation', 'annotation-xml', 'spoiler', 'input'],
-            ADD_ATTR: ['target', 'style', 'src', 'controls', 'autoplay', 'loop', 'muted', 'allow', 'allowfullscreen', 'frameborder', 'data-path', 'class', 'id', 'type', 'width', 'height', 'align', 'valign', 'color', 'bgcolor', 'border', 'mathvariant', 'encoding', 'display', 'xmlns', 'sandbox', 'checked', 'disabled', 'loading']
+            ADD_ATTR: ['target', 'style', 'src', 'controls', 'autoplay', 'loop', 'muted', 'allow', 'allowfullscreen', 'frameborder', 'data-path', 'data-line', 'data-line-end', 'data-char-start', 'data-char-end', 'class', 'id', 'type', 'width', 'height', 'align', 'valign', 'color', 'bgcolor', 'border', 'mathvariant', 'encoding', 'display', 'xmlns', 'sandbox', 'checked', 'disabled', 'loading']
         };
 
         DOMPurify.addHook('afterSanitizeAttributes', function(node) {
@@ -1146,7 +1384,9 @@
         }
 
         function applyTheme() {
-            document.body.className = document.getElementById('theme-select').value;
+            const themeVal = document.getElementById('theme-select').value;
+            document.body.classList.remove('theme-dark', 'theme-light', 'theme-black', 'theme-amoled');
+            document.body.classList.add(themeVal);
             document.body.style.fontSize = document.getElementById('text-size-select').value;
         }
 
@@ -1627,9 +1867,76 @@
             loadDirectory();
         }
 
+        function getDraftStorageKey(filePath) {
+            return APP_PREFIX + 'draft_' + encodeURIComponent(filePath || '');
+        }
+
+        function scheduleDraftSave() {
+            if (!currentFilePath) return;
+            clearTimeout(draftSaveTimer);
+            draftSaveTimer = setTimeout(() => {
+                if (!isDirty || !currentFilePath) return;
+                try {
+                    const payload = {
+                        text: document.getElementById('markdown-editor').value,
+                        ts: Date.now()
+                    };
+                    localStorage.setItem(getDraftStorageKey(currentFilePath), JSON.stringify(payload));
+                } catch (_) {}
+            }, 400);
+        }
+
+        function clearLocalDraft(filePath = currentFilePath) {
+            clearTimeout(draftSaveTimer);
+            if (!filePath) return;
+            try { localStorage.removeItem(getDraftStorageKey(filePath)); } catch (_) {}
+        }
+
+        function checkLocalDraft(filePath, serverText) {
+            const banner = document.getElementById('draft-banner');
+            const bannerText = document.getElementById('draft-banner-text');
+            pendingDraftData = null;
+            if (banner) banner.style.display = 'none';
+            if (!filePath) return;
+            try {
+                const raw = localStorage.getItem(getDraftStorageKey(filePath));
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed.text === 'string' && parsed.text !== serverText) {
+                    pendingDraftData = parsed;
+                    const when = parsed.ts ? new Date(parsed.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'earlier';
+                    if (bannerText) bannerText.innerText = `Unsaved local draft from ${when} differs from GitHub.`;
+                    if (banner) banner.style.display = 'flex';
+                } else {
+                    clearLocalDraft(filePath);
+                }
+            } catch (_) {}
+        }
+
+        function restoreLocalDraft() {
+            if (!pendingDraftData) return;
+            const editor = document.getElementById('markdown-editor');
+            editor.value = pendingDraftData.text;
+            pendingDraftData = null;
+            document.getElementById('draft-banner').style.display = 'none';
+            setDirty(true);
+            updateEditorStats();
+            if (noteMode === 'split' || noteMode === 'view') renderMarkdownPreview();
+            showToast('Local draft restored');
+        }
+
+        function dismissLocalDraft() {
+            pendingDraftData = null;
+            document.getElementById('draft-banner').style.display = 'none';
+            clearLocalDraft(currentFilePath);
+            showToast('Local draft discarded');
+        }
+
         function setDirty(val) {
             isDirty = val;
             document.getElementById('unsaved-indicator').classList.toggle('visible', val);
+            if (val) scheduleDraftSave();
+            else clearLocalDraft(currentFilePath);
         }
 
         async function openFile(filePath, bypassCache = false, pushHistory = true) {
@@ -1686,6 +1993,7 @@
                 document.getElementById('markdown-editor').value = fileText;
                 document.getElementById('filepath-input').value = currentFilePath;
                 setDirty(false);
+                checkLocalDraft(currentFilePath, fileText);
                 updateEditorStats();
                 
                 showView('note');
@@ -1752,36 +2060,89 @@
             }));
         }
 
+        function toggleSyncScroll() {
+            syncScrollEnabled = !syncScrollEnabled;
+            setStore('syncScroll', String(syncScrollEnabled));
+            const btn = document.getElementById('sync-scroll-btn');
+            if (btn) btn.classList.toggle('active', syncScrollEnabled);
+            if (syncScrollEnabled && noteMode === 'split') {
+                syncPreviewToEditorCursor();
+            } else {
+                clearActivePreviewBlock();
+            }
+            showToast(`Split sync: ${syncScrollEnabled ? 'On' : 'Off'}`);
+        }
+
+        function applySplitRatio(ratio) {
+            splitRatio = Math.min(78, Math.max(22, ratio));
+            const editorContainer = document.getElementById('editor-container');
+            const viewerContainer = document.getElementById('viewer-container');
+            if (noteMode === 'split') {
+                editorContainer.style.flex = `0 0 calc(${splitRatio}% - 7px)`;
+                viewerContainer.style.flex = `1 1 calc(${100 - splitRatio}% - 7px)`;
+            } else {
+                editorContainer.style.flex = '1';
+                viewerContainer.style.flex = '1';
+            }
+        }
+
         function setNoteMode(mode) {
+            const prevMode = noteMode;
             noteMode = mode;
             const viewer = document.getElementById('viewer-container');
             const editor = document.getElementById('editor-container');
             const noteView = document.getElementById('view-note');
+            const workspace = document.getElementById('note-workspace');
+            const syncBtn = document.getElementById('sync-scroll-btn');
 
             document.getElementById('mode-view-btn').classList.toggle('active', mode === 'view');
             document.getElementById('mode-split-btn').classList.toggle('active', mode === 'split');
             document.getElementById('mode-edit-btn').classList.toggle('active', mode === 'edit');
 
             noteView.classList.toggle('full-bleed', mode === 'split');
+            if (workspace) workspace.classList.toggle('split-active', mode === 'split');
+            document.body.classList.toggle('split-mode-active', mode === 'split');
+            if (syncBtn) {
+                syncBtn.style.display = mode === 'split' ? 'inline-flex' : 'none';
+                syncBtn.classList.toggle('active', syncScrollEnabled);
+            }
 
             if (mode === 'edit') {
                 viewer.style.display = 'none';
                 editor.style.display = 'flex';
+                applySplitRatio(50);
+                clearActivePreviewBlock();
             } else if (mode === 'split') {
                 editor.style.display = 'flex';
                 viewer.style.display = 'block';
+                applySplitRatio(splitRatio);
                 renderMarkdownPreview();
+                if (syncScrollEnabled) {
+                    requestAnimationFrame(() => {
+                        const textarea = document.getElementById('markdown-editor');
+                        if (prevMode === 'view') {
+                            ensureCaretVisible(textarea, textarea.selectionStart, true);
+                        }
+                        syncPreviewToEditorCursor();
+                    });
+                }
             } else {
                 editor.style.display = 'none';
                 viewer.style.display = 'block';
+                applySplitRatio(50);
+                clearActivePreviewBlock();
                 renderMarkdownPreview();
             }
         }
 
         function renderMarkdownPreview() {
             const viewer = document.getElementById('viewer-container');
-            const rawMarkdown = document.getElementById('markdown-editor').value;
-            const htmlOutput = marked.parse(rawMarkdown);
+            const prevViewerScroll = viewer.scrollTop;
+            const rawMarkdown = (document.getElementById('markdown-editor').value || '').replace(/\r\n?/g, '\n');
+            const lineStarts = buildLineStarts(rawMarkdown);
+            const tokens = marked.lexer(rawMarkdown);
+            annotateTokenList(tokens, rawMarkdown, 0, rawMarkdown.length, lineStarts);
+            const htmlOutput = marked.parser(tokens);
             const sanitizedHtml = DOMPurify.sanitize(htmlOutput, sanitizeOptions);
             const tempDiv = document.createElement('div');
             tempDiv.innerHTML = sanitizedHtml;
@@ -1877,7 +2238,8 @@
                 const copyBtn = document.createElement('button');
                 copyBtn.className = 'copy-code-btn';
                 copyBtn.innerText = 'Copy';
-                copyBtn.onclick = () => {
+                copyBtn.onclick = (e) => {
+                    e.stopPropagation();
                     navigator.clipboard.writeText(block.innerText);
                     copyBtn.innerText = 'Copied!';
                     setTimeout(() => copyBtn.innerText = 'Copy', 1500);
@@ -1893,22 +2255,35 @@
                 cb.onchange = () => toggleMarkdownCheckbox(idx, cb.checked);
             });
 
-            viewer.innerHTML = '';
-            viewer.appendChild(tempDiv);
+            viewer.replaceChildren(...tempDiv.childNodes);
             loadAuthMedia(viewer);
             buildTableOfContents(viewer);
+
+            if (noteMode === 'split' && syncScrollEnabled) {
+                syncPreviewToEditorCursor();
+            } else {
+                viewer.scrollTop = prevViewerScroll;
+            }
         }
 
         function toggleMarkdownCheckbox(checkboxIndex, isChecked) {
             const editor = document.getElementById('markdown-editor');
+            const prevScroll = editor.scrollTop;
+            const prevSelStart = editor.selectionStart;
+            const prevSelEnd = editor.selectionEnd;
             let count = 0;
-            editor.value = editor.value.replace(/^(\s*[-*+]\s+\[)([ xX])(\])/gm, (full, prefix, state, suffix) => {
+            const updated = editor.value.replace(/^(\s*[-*+]\s+\[)([ xX])(\])/gm, (full, prefix, state, suffix) => {
                 if (count++ === checkboxIndex) {
                     return `${prefix}${isChecked ? 'x' : ' '}${suffix}`;
                 }
                 return full;
             });
+            editor.value = updated;
+            editor.setSelectionRange(prevSelStart, prevSelEnd);
+            editor.scrollTop = prevScroll;
             setDirty(true);
+            updateEditorStats();
+            if (noteMode === 'split') renderMarkdownPreview();
             showToast("Checklist updated (Ctrl+S to save)");
         }
 
@@ -1930,6 +2305,10 @@
                 a.onclick = (e) => {
                     e.preventDefault();
                     h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    const charStart = Number(h.dataset.charStart);
+                    if (noteMode === 'split' && !Number.isNaN(charStart)) {
+                        focusEditorAtOffset(charStart, 36, false);
+                    }
                 };
                 tocList.appendChild(a);
             });
@@ -2148,11 +2527,12 @@
                     showToast("Image uploaded to ImgBB!");
                 }
 
-                editor.value = editor.value.replace(placeholder, `![image](${imageUrl})`);
+                replaceTextInEditor(editor, placeholder, `![image](${imageUrl})`);
                 setDirty(true);
+                updateEditorStats();
                 if (noteMode === 'split') renderMarkdownPreview();
             } catch (err) {
-                editor.value = editor.value.replace(placeholder, '');
+                replaceTextInEditor(editor, placeholder, '');
                 await customAlert("Image upload failed: " + err.message);
             }
         }
@@ -2180,15 +2560,699 @@
             document.getElementById('mobile-img-input').click();
         }
 
+        let caretMirrorEl = null;
+        function getCaretMirror(editor) {
+            if (!caretMirrorEl) {
+                caretMirrorEl = document.createElement('div');
+                caretMirrorEl.style.cssText = 'position:fixed; top:-99999px; left:-99999px; visibility:hidden; pointer-events:none; white-space:pre-wrap; word-wrap:break-word; overflow-wrap:break-word; overflow:hidden;';
+                document.body.appendChild(caretMirrorEl);
+            }
+            const cs = getComputedStyle(editor);
+            const props = [
+                'boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+                'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+                'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing',
+                'lineHeight', 'textTransform', 'wordSpacing', 'tabSize'
+            ];
+            for (const p of props) caretMirrorEl.style[p] = cs[p];
+            // clientWidth matches inner content+padding box excluding vertical scrollbar
+            const borderX = parseFloat(cs.borderLeftWidth || 0) + parseFloat(cs.borderRightWidth || 0);
+            caretMirrorEl.style.width = (editor.clientWidth + (cs.boxSizing === 'border-box' ? borderX : 0)) + 'px';
+            return caretMirrorEl;
+        }
+
+        function getTextareaCaretCoords(editor, pos) {
+            const mirror = getCaretMirror(editor);
+            const clamped = Math.max(0, Math.min(pos, editor.value.length));
+            mirror.textContent = editor.value.slice(0, clamped);
+            const marker = document.createElement('span');
+            marker.textContent = '\u200b';
+            mirror.appendChild(marker);
+            const cs = getComputedStyle(editor);
+            const lineHeight = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) * 1.65) || 24;
+            return {
+                top: marker.offsetTop,
+                left: marker.offsetLeft,
+                lineHeight
+            };
+        }
+
+        function ensureCaretVisible(editor, pos, centerIfOffscreen = false) {
+            const { top, lineHeight } = getTextareaCaretCoords(editor, pos);
+            const viewTop = editor.scrollTop;
+            const viewBottom = viewTop + editor.clientHeight;
+            const pad = Math.min(48, editor.clientHeight * 0.25);
+            if (top < viewTop + 8) {
+                editor.scrollTop = centerIfOffscreen ? Math.max(0, top - editor.clientHeight * 0.35) : Math.max(0, top - pad);
+            } else if (top + lineHeight > viewBottom - 8) {
+                editor.scrollTop = centerIfOffscreen ? Math.max(0, top - editor.clientHeight * 0.35) : Math.max(0, top + lineHeight - editor.clientHeight + pad);
+            }
+        }
+
+        function replaceEditorRange(editor, start, end, replacement, newSelStart, newSelEnd) {
+            const prevScrollTop = editor.scrollTop;
+            const prevScrollLeft = editor.scrollLeft;
+
+            editor.focus({ preventScroll: true });
+            editor.setSelectionRange(start, end);
+
+            let insertedViaExec = false;
+            try {
+                insertedViaExec = document.execCommand('insertText', false, replacement);
+            } catch (_) {
+                insertedViaExec = false;
+            }
+            if (!insertedViaExec) {
+                editor.setRangeText(replacement, start, end, 'end');
+            }
+
+            editor.setSelectionRange(newSelStart, newSelEnd);
+            editor.scrollTop = prevScrollTop;
+            editor.scrollLeft = prevScrollLeft;
+            ensureCaretVisible(editor, newSelStart, false);
+        }
+
+        function replaceTextInEditor(editor, targetStr, replacement) {
+            const idx = editor.value.indexOf(targetStr);
+            if (idx === -1) return false;
+            const prevSelStart = editor.selectionStart;
+            const prevSelEnd = editor.selectionEnd;
+            const prevScroll = editor.scrollTop;
+            const delta = replacement.length - targetStr.length;
+
+            editor.setRangeText(replacement, idx, idx + targetStr.length, 'preserve');
+            if (prevSelStart > idx + targetStr.length) {
+                editor.setSelectionRange(prevSelStart + delta, prevSelEnd + delta);
+            } else if (prevSelStart >= idx) {
+                editor.setSelectionRange(idx + replacement.length, idx + replacement.length);
+            } else {
+                editor.setSelectionRange(prevSelStart, prevSelEnd);
+            }
+            editor.scrollTop = prevScroll;
+            return true;
+        }
+
+        // Split-Mode Side-by-Side Sync Engine
+        let syncSourceLock = null;
+        let syncLockTimer = null;
+        let lastCursorActivityAt = 0;
+        let activePreviewEl = null;
+
+        function lockSyncSource(source) {
+            syncSourceLock = source;
+            clearTimeout(syncLockTimer);
+            syncLockTimer = setTimeout(() => { syncSourceLock = null; }, 90);
+        }
+
+        function clearActivePreviewBlock() {
+            if (activePreviewEl) {
+                activePreviewEl.classList.remove('active-preview-block');
+                activePreviewEl = null;
+            }
+        }
+
+        function findPreviewTargetForChar(viewer, charPos) {
+            const blocks = Array.from(viewer.querySelectorAll('[data-char-start][data-char-end]'));
+            if (blocks.length === 0) return null;
+
+            let bestMatch = null;
+            let bestSpan = Infinity;
+            let prevEl = null;
+            let nextEl = null;
+
+            for (const el of blocks) {
+                const s = Number(el.dataset.charStart);
+                const e = Number(el.dataset.charEnd);
+                if (Number.isNaN(s) || Number.isNaN(e)) continue;
+                if (charPos >= s && charPos <= e) {
+                    const span = e - s;
+                    if (span <= bestSpan) {
+                        bestSpan = span;
+                        bestMatch = el;
+                    }
+                } else if (e < charPos) {
+                    if (!prevEl || e >= Number(prevEl.dataset.charEnd)) prevEl = el;
+                } else if (s > charPos && !nextEl) {
+                    nextEl = el;
+                }
+            }
+
+            if (bestMatch) {
+                const s = Number(bestMatch.dataset.charStart);
+                const e = Number(bestMatch.dataset.charEnd);
+                const fraction = e > s ? Math.min(1, Math.max(0, (charPos - s) / (e - s))) : 0;
+                return { el: bestMatch, fraction };
+            }
+            if (prevEl && nextEl) {
+                return { el: prevEl, fraction: 1, nextEl };
+            }
+            if (prevEl) return { el: prevEl, fraction: 1 };
+            return { el: blocks[0], fraction: 0 };
+        }
+
+        function setViewerScrollForTarget(viewer, target, desiredViewportY) {
+            const viewerRect = viewer.getBoundingClientRect();
+            const elRect = target.el.getBoundingClientRect();
+            const elTopInContent = elRect.top - viewerRect.top + viewer.scrollTop;
+            let targetY = elTopInContent + target.fraction * elRect.height;
+
+            if (target.nextEl) {
+                const nextRect = target.nextEl.getBoundingClientRect();
+                const nextTop = nextRect.top - viewerRect.top + viewer.scrollTop;
+                const prevEnd = Number(target.el.dataset.charEnd);
+                const nextStart = Number(target.nextEl.dataset.charStart);
+                const editor = document.getElementById('markdown-editor');
+                const gapRatio = nextStart > prevEnd
+                    ? Math.min(1, Math.max(0, (editor.selectionStart - prevEnd) / (nextStart - prevEnd)))
+                    : 0;
+                targetY = targetY + gapRatio * Math.max(0, nextTop - targetY);
+            }
+
+            const maxScroll = Math.max(0, viewer.scrollHeight - viewer.clientHeight);
+            const nextScroll = Math.min(maxScroll, Math.max(0, targetY - desiredViewportY));
+            lockSyncSource('editor');
+            viewer.scrollTop = nextScroll;
+        }
+
+        function syncPreviewToEditorCursor() {
+            if (noteMode !== 'split' || !syncScrollEnabled) return;
+            const editor = document.getElementById('markdown-editor');
+            const viewer = document.getElementById('viewer-container');
+            if (!editor || !viewer || viewer.offsetParent === null) return;
+
+            const pos = editor.selectionStart;
+            const { top, lineHeight } = getTextareaCaretCoords(editor, pos);
+            let caretViewportY = top - editor.scrollTop;
+
+            // Keep alignment centered comfortably if caret is momentarily out of viewport
+            if (caretViewportY < 16 || caretViewportY > editor.clientHeight - lineHeight) {
+                caretViewportY = Math.min(viewer.clientHeight * 0.35, Math.max(24, caretViewportY));
+            }
+
+            const target = findPreviewTargetForChar(viewer, pos);
+            clearActivePreviewBlock();
+            if (!target) return;
+
+            activePreviewEl = target.el;
+            activePreviewEl.classList.add('active-preview-block');
+            setViewerScrollForTarget(viewer, target, caretViewportY);
+        }
+
+        function getCharOffsetAtEditorScrollTop(editor) {
+            const text = editor.value || '';
+            if (!text || editor.scrollTop <= 4) return 0;
+            const lineStarts = buildLineStarts(text);
+            const maxScroll = Math.max(1, editor.scrollHeight - editor.clientHeight);
+            const approxLine = Math.min(
+                lineStarts.length - 1,
+                Math.max(0, Math.floor((editor.scrollTop / maxScroll) * (lineStarts.length - 1)))
+            );
+            let lo = Math.max(0, approxLine - 40);
+            let hi = Math.min(lineStarts.length - 1, approxLine + 40);
+            while (lo < hi) {
+                const mid = (lo + hi) >> 1;
+                const { top } = getTextareaCaretCoords(editor, lineStarts[mid]);
+                if (top < editor.scrollTop) lo = mid + 1;
+                else hi = mid;
+            }
+            return lineStarts[lo] || 0;
+        }
+
+        function syncPreviewToEditorScroll() {
+            if (noteMode !== 'split' || !syncScrollEnabled || syncSourceLock === 'viewer') return;
+            const editor = document.getElementById('markdown-editor');
+            const viewer = document.getElementById('viewer-container');
+            if (!editor || !viewer) return;
+
+            const topChar = getCharOffsetAtEditorScrollTop(editor);
+            const target = findPreviewTargetForChar(viewer, topChar);
+            if (!target) return;
+            setViewerScrollForTarget(viewer, target, 16);
+        }
+
+        function syncEditorToPreviewScroll() {
+            if (noteMode !== 'split' || !syncScrollEnabled || syncSourceLock === 'editor') return;
+            const editor = document.getElementById('markdown-editor');
+            const viewer = document.getElementById('viewer-container');
+            if (!editor || !viewer) return;
+
+            const viewerRect = viewer.getBoundingClientRect();
+            const blocks = Array.from(viewer.querySelectorAll('[data-char-start][data-char-end]'));
+            if (blocks.length === 0) return;
+
+            const probeY = viewerRect.top + 24;
+            let topEl = blocks[0];
+            for (const el of blocks) {
+                const r = el.getBoundingClientRect();
+                if (r.bottom >= probeY) {
+                    topEl = el;
+                    break;
+                }
+            }
+            const r = topEl.getBoundingClientRect();
+            const s = Number(topEl.dataset.charStart);
+            const e = Number(topEl.dataset.charEnd);
+            const frac = r.height > 0 ? Math.min(1, Math.max(0, (probeY - r.top) / r.height)) : 0;
+            const targetChar = Math.round(s + frac * (e - s));
+            const { top } = getTextareaCaretCoords(editor, targetChar);
+            lockSyncSource('viewer');
+            editor.scrollTop = Math.max(0, top - 16);
+        }
+
+        // Click-on-View-Mode to Focus Cursor at Exact Position
+        function getRenderedOffsetInBlock(blockEl, targetNode, targetOffset) {
+            const walker = document.createTreeWalker(blockEl, NodeFilter.SHOW_TEXT, {
+                acceptNode(node) {
+                    const parent = node.parentElement;
+                    if (!parent) return NodeFilter.FILTER_REJECT;
+                    if (parent.closest('.copy-code-btn, .katex-mathml')) return NodeFilter.FILTER_REJECT;
+                    const ownerBlock = parent.closest('[data-char-start][data-char-end]');
+                    if (ownerBlock && ownerBlock !== blockEl) return NodeFilter.FILTER_REJECT;
+                    return NodeFilter.FILTER_ACCEPT;
+                }
+            });
+
+            let renderedText = '';
+            let clickOffset = null;
+            let current;
+            while ((current = walker.nextNode())) {
+                if (current === targetNode) {
+                    clickOffset = renderedText.length + Math.min(targetOffset, current.nodeValue.length);
+                }
+                renderedText += current.nodeValue;
+            }
+
+            if (clickOffset === null && targetNode && targetNode.nodeType === Node.ELEMENT_NODE) {
+                const range = document.createRange();
+                try {
+                    range.setStart(blockEl, 0);
+                    range.setEnd(targetNode, Math.min(targetOffset, targetNode.childNodes.length));
+                    clickOffset = range.toString().length;
+                } catch (_) {
+                    clickOffset = 0;
+                }
+            }
+
+            return {
+                renderedText,
+                clickOffset: clickOffset === null ? 0 : Math.min(clickOffset, renderedText.length)
+            };
+        }
+
+        function buildRawToPlainMap(blockRaw) {
+            const plainChars = [];
+            const rawIndices = [];
+            const lines = blockRaw.split('\n');
+            let lineStart = 0;
+
+            const isFenced = /^\s{0,3}(```|~~~)/.test(blockRaw);
+            for (let li = 0; li < lines.length; li++) {
+                const line = lines[li];
+                let i = 0;
+                const len = line.length;
+
+                if (isFenced && (li === 0 || (li === lines.length - 1 && /^\s{0,3}(```|~~~)\s*$/.test(line)))) {
+                    lineStart += len + 1;
+                    continue;
+                }
+
+                if (!isFenced) {
+                    const prefixMatch = line.match(/^\s{0,3}(?:#{1,6}\s+|(?:>\s*)+|(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)/);
+                    if (prefixMatch) i += prefixMatch[0].length;
+                }
+
+                while (i < len) {
+                    if (!isFenced) {
+                        // Escaped markdown punctuation
+                        if (line[i] === '\\' && i + 1 < len && /[\\`*_{}[\]()#+\-.!~|>]/.test(line[i + 1])) {
+                            plainChars.push(line[i + 1]);
+                            rawIndices.push(lineStart + i + 1);
+                            i += 2;
+                            continue;
+                        }
+                        // Image: ![alt](url) -> keep alt
+                        if (line[i] === '!' && line[i + 1] === '[') {
+                            const closeBr = line.indexOf(']', i + 2);
+                            if (closeBr !== -1 && line[closeBr + 1] === '(') {
+                                const closePar = line.indexOf(')', closeBr + 2);
+                                if (closePar !== -1) {
+                                    i = closePar + 1;
+                                    continue;
+                                }
+                            }
+                        }
+                        // Link: [text](url) or [text][ref] -> keep text
+                        if (line[i] === '[') {
+                            const closeBr = line.indexOf(']', i + 1);
+                            if (closeBr !== -1 && (line[closeBr + 1] === '(' || line[closeBr + 1] === '[')) {
+                                const closer = line[closeBr + 1] === '(' ? ')' : ']';
+                                const closeEnd = line.indexOf(closer, closeBr + 2);
+                                if (closeEnd !== -1) {
+                                    for (let k = i + 1; k < closeBr; k++) {
+                                        if (line[k] !== '*' && line[k] !== '_' && line[k] !== '`') {
+                                            plainChars.push(line[k]);
+                                            rawIndices.push(lineStart + k);
+                                        }
+                                    }
+                                    i = closeEnd + 1;
+                                    continue;
+                                }
+                            }
+                        }
+                        // Inline delimiters **, __, ~~, *, _, `
+                        if (line.startsWith('**', i) || line.startsWith('__', i) || line.startsWith('~~', i)) {
+                            i += 2;
+                            continue;
+                        }
+                        if (line[i] === '*' || line[i] === '_' || line[i] === '`') {
+                            i += 1;
+                            continue;
+                        }
+                        // Inline HTML tag
+                        if (line[i] === '<') {
+                            const gt = line.indexOf('>', i + 1);
+                            if (gt !== -1 && gt - i < 80) {
+                                i = gt + 1;
+                                continue;
+                            }
+                        }
+                        // Table cell pipes
+                        if (line.trimStart().startsWith('|') && line[i] === '|') {
+                            i += 1;
+                            continue;
+                        }
+                    }
+
+                    plainChars.push(line[i]);
+                    rawIndices.push(lineStart + i);
+                    i += 1;
+                }
+
+                if (li < lines.length - 1) {
+                    plainChars.push('\n');
+                    rawIndices.push(lineStart + len);
+                }
+                lineStart += len + 1;
+            }
+
+            return { plain: plainChars.join(''), rawIndices };
+        }
+
+        function findNearestSubstringMatch(haystack, needle, approxIdx) {
+            if (!needle) return -1;
+            let bestIdx = -1;
+            let bestDist = Infinity;
+            let from = 0;
+            while (true) {
+                const idx = haystack.indexOf(needle, from);
+                if (idx === -1) break;
+                const dist = Math.abs(idx - approxIdx);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    bestIdx = idx;
+                }
+                from = idx + 1;
+            }
+            return bestIdx;
+        }
+
+        function mapRenderedOffsetToRaw(blockRaw, renderedText, clickOffset) {
+            const { plain, rawIndices } = buildRawToPlainMap(blockRaw);
+            if (rawIndices.length === 0) return 0;
+
+            const ratio = renderedText.length > 0 ? clickOffset / renderedText.length : 0;
+            const approxIdx = Math.round(ratio * plain.length);
+            let plainIdx = approxIdx;
+
+            const before = renderedText.slice(Math.max(0, clickOffset - 14), clickOffset);
+            const after = renderedText.slice(clickOffset, clickOffset + 14);
+            const combined = before + after;
+
+            let m = combined.length >= 3 ? findNearestSubstringMatch(plain, combined, approxIdx - before.length) : -1;
+            if (m !== -1) {
+                plainIdx = m + before.length;
+            } else {
+                const shortBefore = renderedText.slice(Math.max(0, clickOffset - 7), clickOffset);
+                const shortAfter = renderedText.slice(clickOffset, clickOffset + 7);
+                const shortCombined = shortBefore + shortAfter;
+                m = shortCombined.length >= 2 ? findNearestSubstringMatch(plain, shortCombined, approxIdx - shortBefore.length) : -1;
+                if (m !== -1) {
+                    plainIdx = m + shortBefore.length;
+                } else if (after.trim().length >= 2) {
+                    m = findNearestSubstringMatch(plain, after.trim(), approxIdx);
+                    if (m !== -1) plainIdx = m;
+                } else if (before.trim().length >= 2) {
+                    const bt = before.trim();
+                    m = findNearestSubstringMatch(plain, bt, approxIdx - bt.length);
+                    if (m !== -1) plainIdx = m + bt.length;
+                }
+            }
+
+            plainIdx = Math.max(0, Math.min(plainIdx, rawIndices.length));
+            return plainIdx < rawIndices.length ? rawIndices[plainIdx] : blockRaw.length;
+        }
+
+        function focusEditorAtOffset(charOffset, clientY = null, shouldSwitchFromView = true) {
+            if (shouldSwitchFromView && noteMode === 'view') {
+                setNoteMode('edit');
+            }
+            const editor = document.getElementById('markdown-editor');
+            const clamped = Math.max(0, Math.min(charOffset, editor.value.length));
+            editor.focus({ preventScroll: true });
+            editor.setSelectionRange(clamped, clamped);
+
+            const { top } = getTextareaCaretCoords(editor, clamped);
+            const editorRect = editor.getBoundingClientRect();
+            const relY = clientY !== null ? (clientY - editorRect.top) : (editor.clientHeight * 0.35);
+            const targetViewportY = Math.min(Math.max(24, editor.clientHeight - 40), Math.max(24, relY));
+            editor.scrollTop = Math.max(0, top - targetViewportY);
+
+            updateEditorStats();
+            if (noteMode === 'split' && syncScrollEnabled) {
+                const target = findPreviewTargetForChar(document.getElementById('viewer-container'), clamped);
+                clearActivePreviewBlock();
+                if (target) {
+                    activePreviewEl = target.el;
+                    activePreviewEl.classList.add('active-preview-block');
+                }
+            }
+        }
+
+        function setupViewerClickToFocus() {
+            const viewer = document.getElementById('viewer-container');
+            let downX = 0, downY = 0;
+
+            viewer.addEventListener('mousedown', (e) => {
+                downX = e.clientX;
+                downY = e.clientY;
+            });
+
+            viewer.addEventListener('click', (e) => {
+                if (e.button !== 0) return;
+                if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) return;
+                if (e.target.closest('a, button, input, select, textarea, summary, spoiler, video, audio, .copy-code-btn')) return;
+
+                const sel = window.getSelection();
+                if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+
+                const editor = document.getElementById('markdown-editor');
+                const clickClientY = e.clientY;
+
+                let range = null;
+                if (document.caretPositionFromPoint) {
+                    const caretPos = document.caretPositionFromPoint(e.clientX, e.clientY);
+                    if (caretPos && caretPos.offsetNode) {
+                        range = document.createRange();
+                        range.setStart(caretPos.offsetNode, caretPos.offset);
+                        range.collapse(true);
+                    }
+                } else if (document.caretRangeFromPoint) {
+                    range = document.caretRangeFromPoint(e.clientX, e.clientY);
+                }
+
+                let node = range ? range.startContainer : e.target;
+                let elNode = node && node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+                let blockEl = elNode && elNode.closest ? elNode.closest('[data-char-start][data-char-end]') : null;
+
+                if (!blockEl || !viewer.contains(blockEl)) {
+                    // Fallback: find nearest block vertically to click Y
+                    const blocks = Array.from(viewer.querySelectorAll('[data-char-start][data-char-end]'));
+                    if (blocks.length === 0) {
+                        focusEditorAtOffset(editor.value.length, clickClientY, true);
+                        return;
+                    }
+                    let nearest = blocks[0];
+                    let minDist = Infinity;
+                    for (const b of blocks) {
+                        const r = b.getBoundingClientRect();
+                        const dist = e.clientY < r.top ? r.top - e.clientY : (e.clientY > r.bottom ? e.clientY - r.bottom : 0);
+                        if (dist < minDist) {
+                            minDist = dist;
+                            nearest = b;
+                        }
+                    }
+                    const s = Number(nearest.dataset.charStart);
+                    const en = Number(nearest.dataset.charEnd);
+                    const nr = nearest.getBoundingClientRect();
+                    const pos = e.clientY > nr.bottom ? en : s;
+                    focusEditorAtOffset(pos, clickClientY, true);
+                    return;
+                }
+
+                const blockStart = Number(blockEl.dataset.charStart);
+                const blockEnd = Number(blockEl.dataset.charEnd);
+                const blockRaw = editor.value.slice(blockStart, blockEnd);
+
+                let targetPos = blockStart;
+                if (range && blockEl.contains(range.startContainer)) {
+                    const { renderedText, clickOffset } = getRenderedOffsetInBlock(blockEl, range.startContainer, range.startOffset);
+                    const rawOffset = mapRenderedOffsetToRaw(blockRaw, renderedText, clickOffset);
+                    targetPos = blockStart + rawOffset;
+                }
+
+                focusEditorAtOffset(targetPos, clickClientY, true);
+            });
+        }
+
+        function setupSplitResizer() {
+            const resizer = document.getElementById('split-resizer');
+            const workspace = document.getElementById('note-workspace');
+            if (!resizer || !workspace) return;
+
+            let dragging = false;
+            resizer.addEventListener('pointerdown', (e) => {
+                if (noteMode !== 'split') return;
+                dragging = true;
+                resizer.classList.add('dragging');
+                resizer.setPointerCapture(e.pointerId);
+                e.preventDefault();
+            });
+            resizer.addEventListener('pointermove', (e) => {
+                if (!dragging) return;
+                const toc = document.getElementById('toc-sidebar');
+                const tocWidth = (toc && toc.style.display === 'block' && window.innerWidth > 768) ? toc.offsetWidth + 16 : 0;
+                const rect = workspace.getBoundingClientRect();
+                const usableWidth = Math.max(200, rect.width - tocWidth);
+                const relX = e.clientX - rect.left;
+                const nextRatio = (relX / usableWidth) * 100;
+                applySplitRatio(nextRatio);
+            });
+            const stopDrag = () => {
+                if (!dragging) return;
+                dragging = false;
+                resizer.classList.remove('dragging');
+                setStore('splitRatio', String(Math.round(splitRatio)));
+                if (noteMode === 'split' && syncScrollEnabled) syncPreviewToEditorCursor();
+            };
+            resizer.addEventListener('pointerup', stopDrag);
+            resizer.addEventListener('pointercancel', stopDrag);
+            resizer.addEventListener('dblclick', () => {
+                applySplitRatio(50);
+                setStore('splitRatio', '50');
+                if (noteMode === 'split' && syncScrollEnabled) syncPreviewToEditorCursor();
+            });
+        }
+
         function updateEditorStats() {
             const statsEl = document.getElementById('editor-stats');
-            if (!statsEl) return;
-            const text = document.getElementById('markdown-editor').value || '';
+            const editor = document.getElementById('markdown-editor');
+            if (!statsEl || !editor) return;
+            const text = editor.value || '';
             const trimmed = text.trim();
             const words = trimmed ? trimmed.split(/\s+/).length : 0;
             const chars = text.length;
             const mins = Math.max(1, Math.ceil(words / 200));
-            statsEl.innerText = `${words} words · ${chars} chars · ${mins} min read`;
+            const pos = editor.selectionStart || 0;
+            const before = text.slice(0, pos);
+            const lastNl = before.lastIndexOf('\n');
+            const line = before.split('\n').length;
+            const col = pos - lastNl;
+            statsEl.innerText = `${words} words · ${chars} chars · ${mins} min read · Ln ${line}, Col ${col}`;
+        }
+
+        function toggleInlineWrap(editor, marker, placeholder) {
+            const val = editor.value;
+            const start = editor.selectionStart;
+            const end = editor.selectionEnd;
+            const selected = val.slice(start, end);
+            const mLen = marker.length;
+
+            const countRun = (idx, step) => {
+                let c = 0;
+                while (idx >= 0 && idx < val.length && val[idx] === marker) {
+                    c++;
+                    idx += step;
+                }
+                return c;
+            };
+
+            const canUnwrapSurrounding = marker === '*'
+                ? (countRun(start - 1, -1) % 2 === 1 && countRun(end, 1) % 2 === 1)
+                : (start >= mLen && val.slice(start - mLen, start) === marker && val.slice(end, end + mLen) === marker);
+
+            // Case 1: surrounding text already has marker -> unwrap
+            if (canUnwrapSurrounding) {
+                replaceEditorRange(editor, start - mLen, end + mLen, selected, start - mLen, end - mLen);
+                return;
+            }
+            // Case 2: selection itself starts & ends with marker -> unwrap
+            const canUnwrapSelected = selected.length >= mLen * 2 && selected.startsWith(marker) && selected.endsWith(marker)
+                && (marker !== '*' || !selected.startsWith('**') || selected.startsWith('***'));
+            if (canUnwrapSelected) {
+                const inner = selected.slice(mLen, -mLen);
+                replaceEditorRange(editor, start, end, inner, start, start + inner.length);
+                return;
+            }
+            // Case 3: wrap selection or insert placeholder
+            const inner = selected || placeholder;
+            const replacement = `${marker}${inner}${marker}`;
+            replaceEditorRange(editor, start, end, replacement, start + mLen, start + mLen + inner.length);
+        }
+
+        function toggleLinePrefix(editor, prefixType) {
+            const val = editor.value;
+            const start = editor.selectionStart;
+            const end = editor.selectionEnd;
+            const lineStart = val.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+            const rawLineEnd = val.indexOf('\n', end);
+            const lineEnd = rawLineEnd === -1 ? val.length : rawLineEnd;
+            const block = val.slice(lineStart, lineEnd);
+            const lines = block.split('\n');
+
+            let updatedLines;
+            if (prefixType === 'heading') {
+                updatedLines = lines.map((line) => {
+                    if (/^###\s+/.test(line)) return line.replace(/^###\s+/, '');
+                    if (/^##\s+/.test(line)) return line.replace(/^##\s+/, '### ');
+                    if (/^#\s+/.test(line)) return line.replace(/^#\s+/, '## ');
+                    return `## ${line || 'Heading'}`;
+                });
+            } else if (prefixType === 'checklist') {
+                const allHave = lines.every(l => /^\s*-\s\[[ xX]\]\s/.test(l));
+                updatedLines = lines.map(l => allHave
+                    ? l.replace(/^(\s*)-\s\[[ xX]\]\s/, '$1')
+                    : (l.trim() ? `- [ ] ${l}` : '- [ ] Task item'));
+            } else if (prefixType === 'quote') {
+                const allHave = lines.every(l => /^\s*>\s?/.test(l));
+                updatedLines = lines.map(l => allHave
+                    ? l.replace(/^(\s*)>\s?/, '$1')
+                    : `> ${l || 'Quote'}`);
+            } else if (prefixType === 'ul') {
+                const allHave = lines.every(l => /^\s*[-*+]\s+/.test(l));
+                updatedLines = lines.map(l => allHave
+                    ? l.replace(/^(\s*)[-*+]\s+/, '$1')
+                    : `- ${l || 'List item'}`);
+            } else if (prefixType === 'ol') {
+                const allHave = lines.every(l => /^\s*\d+\.\s+/.test(l));
+                updatedLines = lines.map((l, idx) => allHave
+                    ? l.replace(/^(\s*)\d+\.\s+/, '$1')
+                    : `${idx + 1}. ${l || 'List item'}`);
+            } else {
+                updatedLines = lines;
+            }
+
+            const replacement = updatedLines.join('\n');
+            replaceEditorRange(editor, lineStart, lineEnd, replacement, lineStart + replacement.length, lineStart + replacement.length);
         }
 
         function applyMarkdownFormat(type) {
@@ -2196,75 +3260,338 @@
             const start = editor.selectionStart;
             const end = editor.selectionEnd;
             const selected = editor.value.substring(start, end);
-            let replacement = '';
-            let cursorOffset = 0;
 
             if (type === 'bold') {
-                const content = selected || 'bold text';
-                replacement = `**${content}**`;
-                cursorOffset = selected ? replacement.length : 2;
+                toggleInlineWrap(editor, '**', 'bold text');
             } else if (type === 'italic') {
-                const content = selected || 'italic text';
-                replacement = `*${content}*`;
-                cursorOffset = selected ? replacement.length : 1;
-            } else if (type === 'heading') {
-                replacement = `## ${selected || 'Heading'}`;
-                cursorOffset = replacement.length;
+                toggleInlineWrap(editor, '*', 'italic text');
+            } else if (type === 'strike') {
+                toggleInlineWrap(editor, '~~', 'strikethrough');
+            } else if (type === 'heading' || type === 'checklist' || type === 'quote' || type === 'ul' || type === 'ol') {
+                toggleLinePrefix(editor, type);
             } else if (type === 'code') {
                 if (selected.includes('\n')) {
-                    replacement = `\`\`\`\n${selected}\n\`\`\``;
+                    const replacement = `\`\`\`\n${selected}\n\`\`\``;
+                    replaceEditorRange(editor, start, end, replacement, start + 4, start + 4 + selected.length);
                 } else {
-                    replacement = `\`${selected || 'code'}\``;
+                    toggleInlineWrap(editor, '`', 'code');
                 }
-                cursorOffset = selected ? replacement.length : 1;
             } else if (type === 'link') {
-                replacement = `[${selected || 'link text'}](https://)`;
-                cursorOffset = replacement.length - 1;
-            } else if (type === 'checklist') {
-                replacement = `- [ ] ${selected || 'Task item'}`;
-                cursorOffset = replacement.length;
-            } else if (type === 'quote') {
-                replacement = `> ${selected || 'Quote'}`;
-                cursorOffset = replacement.length;
+                const label = selected || 'link text';
+                const replacement = `[${label}](https://)`;
+                if (selected) {
+                    const urlStart = start + label.length + 3;
+                    replaceEditorRange(editor, start, end, replacement, urlStart, start + replacement.length - 1);
+                } else {
+                    replaceEditorRange(editor, start, end, replacement, start + 1, start + 1 + label.length);
+                }
+            } else if (type === 'table') {
+                const prefix = (start > 0 && editor.value[start - 1] !== '\n') ? '\n\n' : '';
+                const tpl = `${prefix}| Column 1 | Column 2 |\n| --- | --- |\n| Cell 1 | Cell 2 |\n`;
+                replaceEditorRange(editor, start, end, tpl, start + prefix.length + 2, start + prefix.length + 10);
+            } else if (type === 'math') {
+                if (selected.includes('\n')) {
+                    const replacement = `$$\n${selected}\n$$`;
+                    replaceEditorRange(editor, start, end, replacement, start + 3, start + 3 + selected.length);
+                } else {
+                    toggleInlineWrap(editor, '$', 'E = mc^2');
+                }
+            } else if (type === 'hr') {
+                const prefix = (start > 0 && editor.value[start - 1] !== '\n') ? '\n\n' : '';
+                const replacement = `${prefix}---\n`;
+                replaceEditorRange(editor, start, end, replacement, start + replacement.length, start + replacement.length);
             }
 
-            editor.value = editor.value.substring(0, start) + replacement + editor.value.substring(end);
-            editor.focus();
-            editor.selectionStart = editor.selectionEnd = start + cursorOffset;
             setDirty(true);
             updateEditorStats();
             if (noteMode === 'split') renderMarkdownPreview();
         }
 
+        // In-Note Find & Replace
+        let findCaseSensitive = false;
+        let findMatches = [];
+        let findActiveIdx = -1;
+
+        function toggleFindBar(forceOpen = null) {
+            const bar = document.getElementById('find-replace-bar');
+            const btn = document.getElementById('find-toggle-btn');
+            const isOpen = bar.style.display !== 'none';
+            const nextOpen = forceOpen !== null ? forceOpen : !isOpen;
+            bar.style.display = nextOpen ? 'flex' : 'none';
+            if (btn) btn.classList.toggle('active', nextOpen);
+            if (nextOpen) {
+                const editor = document.getElementById('markdown-editor');
+                const sel = editor.value.slice(editor.selectionStart, editor.selectionEnd);
+                const findInput = document.getElementById('find-input');
+                if (sel && !sel.includes('\n') && sel.length < 80) {
+                    findInput.value = sel;
+                }
+                updateFindMatches(true);
+                findInput.focus();
+                findInput.select();
+            } else {
+                document.getElementById('markdown-editor').focus({ preventScroll: true });
+            }
+        }
+
+        function closeFindBar() {
+            toggleFindBar(false);
+        }
+
+        function toggleReplaceRow() {
+            const row = document.getElementById('replace-row');
+            row.style.display = row.style.display === 'none' ? 'flex' : 'none';
+        }
+
+        function toggleFindCase() {
+            findCaseSensitive = !findCaseSensitive;
+            document.getElementById('find-case-btn').classList.toggle('active', findCaseSensitive);
+            updateFindMatches(true);
+        }
+
+        function updateFindMatches(jumpToNearest = false) {
+            const query = document.getElementById('find-input').value;
+            const editor = document.getElementById('markdown-editor');
+            const countEl = document.getElementById('find-count');
+            findMatches = [];
+            findActiveIdx = -1;
+
+            if (!query) {
+                countEl.innerText = '0/0';
+                return;
+            }
+
+            const hay = findCaseSensitive ? editor.value : editor.value.toLowerCase();
+            const needle = findCaseSensitive ? query : query.toLowerCase();
+            let from = 0;
+            while (true) {
+                const idx = hay.indexOf(needle, from);
+                if (idx === -1) break;
+                findMatches.push({ start: idx, end: idx + needle.length });
+                from = idx + Math.max(1, needle.length);
+            }
+
+            if (findMatches.length === 0) {
+                countEl.innerText = '0/0';
+                return;
+            }
+
+            const curPos = editor.selectionStart;
+            let best = 0;
+            for (let i = 0; i < findMatches.length; i++) {
+                if (findMatches[i].start >= curPos) {
+                    best = i;
+                    break;
+                }
+            }
+            findActiveIdx = best;
+            countEl.innerText = `${findActiveIdx + 1}/${findMatches.length}`;
+            if (jumpToNearest) selectFindMatch(findActiveIdx, false);
+        }
+
+        function selectFindMatch(idx, focusEditor = false) {
+            if (findMatches.length === 0) return;
+            const editor = document.getElementById('markdown-editor');
+            const match = findMatches[idx];
+            editor.setSelectionRange(match.start, match.end);
+            ensureCaretVisible(editor, match.start, true);
+            updateEditorStats();
+            if (noteMode === 'split' && syncScrollEnabled) syncPreviewToEditorCursor();
+            if (focusEditor) editor.focus({ preventScroll: true });
+        }
+
+        function findNext(dir = 1) {
+            if (findMatches.length === 0) {
+                updateFindMatches(true);
+                return;
+            }
+            findActiveIdx = (findActiveIdx + dir + findMatches.length) % findMatches.length;
+            document.getElementById('find-count').innerText = `${findActiveIdx + 1}/${findMatches.length}`;
+            selectFindMatch(findActiveIdx, false);
+        }
+
+        function replaceCurrentMatch() {
+            if (findMatches.length === 0 || findActiveIdx < 0) return;
+            const editor = document.getElementById('markdown-editor');
+            const replacement = document.getElementById('replace-input').value;
+            const match = findMatches[findActiveIdx];
+            replaceEditorRange(editor, match.start, match.end, replacement, match.start, match.start + replacement.length);
+            setDirty(true);
+            updateEditorStats();
+            if (noteMode === 'split') renderMarkdownPreview();
+            updateFindMatches(true);
+        }
+
+        function replaceAllMatches() {
+            const query = document.getElementById('find-input').value;
+            if (!query || findMatches.length === 0) return;
+            const editor = document.getElementById('markdown-editor');
+            const replacement = document.getElementById('replace-input').value;
+            const prevScroll = editor.scrollTop;
+            const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const re = new RegExp(escaped, findCaseSensitive ? 'g' : 'gi');
+            const count = findMatches.length;
+            editor.value = editor.value.replace(re, () => replacement);
+            editor.scrollTop = prevScroll;
+            setDirty(true);
+            updateEditorStats();
+            if (noteMode === 'split') renderMarkdownPreview();
+            updateFindMatches(false);
+            showToast(`Replaced ${count} occurrence${count === 1 ? '' : 's'}`);
+        }
+
+        function handleFindKeydown(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                findNext(e.shiftKey ? -1 : 1);
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closeFindBar();
+            }
+        }
+
+        function handleReplaceKeydown(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                replaceCurrentMatch();
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closeFindBar();
+            }
+        }
+
         function setupEditorEnhancements() {
             const editor = document.getElementById('markdown-editor');
+            const viewer = document.getElementById('viewer-container');
             let previewTimer = null;
 
+            // Keep textarea focused & scroll steady when clicking format bar buttons
+            document.querySelectorAll('.format-bar .format-btn').forEach(btn => {
+                btn.addEventListener('mousedown', (e) => e.preventDefault());
+            });
+
+            setupSplitResizer();
+            setupViewerClickToFocus();
+
             editor.addEventListener('input', () => {
+                lastCursorActivityAt = Date.now();
                 setDirty(true);
                 updateEditorStats();
                 if (noteMode === 'split') {
                     clearTimeout(previewTimer);
-                    previewTimer = setTimeout(() => renderMarkdownPreview(), 150);
+                    previewTimer = setTimeout(() => renderMarkdownPreview(), 110);
+                    if (syncScrollEnabled) syncPreviewToEditorCursor();
                 }
             });
 
-            // Tab indentation & Ctrl+B / Ctrl+I formatting shortcuts
+            const handleCursorMove = () => {
+                lastCursorActivityAt = Date.now();
+                updateEditorStats();
+                if (noteMode === 'split' && syncScrollEnabled) {
+                    requestAnimationFrame(() => syncPreviewToEditorCursor());
+                }
+            };
+            editor.addEventListener('mouseup', handleCursorMove);
+            editor.addEventListener('keyup', (e) => {
+                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
+                    handleCursorMove();
+                } else {
+                    updateEditorStats();
+                }
+            });
+
+            editor.addEventListener('scroll', () => {
+                if (noteMode !== 'split' || !syncScrollEnabled) return;
+                if (Date.now() - lastCursorActivityAt < 140) return;
+                syncPreviewToEditorScroll();
+            }, { passive: true });
+
+            viewer.addEventListener('scroll', () => {
+                if (noteMode !== 'split' || !syncScrollEnabled) return;
+                syncEditorToPreviewScroll();
+            }, { passive: true });
+
+            viewer.addEventListener('load', (e) => {
+                if (e.target && e.target.tagName === 'IMG' && noteMode === 'split' && syncScrollEnabled) {
+                    syncPreviewToEditorCursor();
+                }
+            }, true);
+
+            const wrapPairs = { '`': '`', '*': '*', '_': '_', '~': '~', '(': ')', '[': ']', '"': '"' };
+
+            // Tab indentation, smart Enter continuation, wrap selection, & formatting shortcuts
             editor.addEventListener('keydown', (e) => {
                 if (e.key === 'Tab') {
                     e.preventDefault();
                     const start = editor.selectionStart;
                     const end = editor.selectionEnd;
-                    editor.value = editor.value.substring(0, start) + "    " + editor.value.substring(end);
-                    editor.selectionStart = editor.selectionEnd = start + 4;
+                    if (e.shiftKey) {
+                        const lineStart = editor.value.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+                        if (editor.value.slice(lineStart, lineStart + 4) === '    ') {
+                            replaceEditorRange(editor, lineStart, lineStart + 4, '', Math.max(lineStart, start - 4), Math.max(lineStart, end - 4));
+                            setDirty(true);
+                            updateEditorStats();
+                            if (noteMode === 'split') renderMarkdownPreview();
+                        }
+                    } else {
+                        replaceEditorRange(editor, start, end, '    ', start + 4, start + 4);
+                        setDirty(true);
+                        updateEditorStats();
+                        if (noteMode === 'split') renderMarkdownPreview();
+                    }
+                } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                    const start = editor.selectionStart;
+                    const end = editor.selectionEnd;
+                    if (start === end) {
+                        const lineStart = editor.value.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+                        const currentLineBeforeCursor = editor.value.slice(lineStart, start);
+                        const match = currentLineBeforeCursor.match(/^(\s*)((?:[-*+]\s+\[[ xX]\]\s+)|(?:[-*+]\s+)|(?:(\d+)\.\s+)|(>\s?))(.*)$/);
+                        if (match) {
+                            e.preventDefault();
+                            const indent = match[1];
+                            const fullPrefix = match[2];
+                            const numStr = match[3];
+                            const restText = match[5];
+                            if (restText.trim() === '' && editor.value.slice(start).split('\n')[0].trim() === '') {
+                                // Empty list/quote item -> exit list cleanly
+                                replaceEditorRange(editor, lineStart, start, '', lineStart, lineStart);
+                            } else {
+                                let nextPrefix = fullPrefix;
+                                if (numStr) nextPrefix = `${parseInt(numStr, 10) + 1}. `;
+                                else if (/^[-*+]\s+\[[ xX]\]\s+$/.test(fullPrefix)) nextPrefix = '- [ ] ';
+                                const insertion = `\n${indent}${nextPrefix}`;
+                                replaceEditorRange(editor, start, end, insertion, start + insertion.length, start + insertion.length);
+                            }
+                            setDirty(true);
+                            updateEditorStats();
+                            if (noteMode === 'split') renderMarkdownPreview();
+                        }
+                    }
+                } else if (!e.ctrlKey && !e.metaKey && !e.altKey && wrapPairs[e.key] && editor.selectionStart !== editor.selectionEnd) {
+                    e.preventDefault();
+                    const start = editor.selectionStart;
+                    const end = editor.selectionEnd;
+                    const selected = editor.value.slice(start, end);
+                    const closeChar = wrapPairs[e.key];
+                    replaceEditorRange(editor, start, end, `${e.key}${selected}${closeChar}`, start + 1, end + 1);
                     setDirty(true);
                     updateEditorStats();
+                    if (noteMode === 'split') renderMarkdownPreview();
                 } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
                     e.preventDefault();
                     applyMarkdownFormat('bold');
                 } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
                     e.preventDefault();
                     applyMarkdownFormat('italic');
+                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                    e.preventDefault();
+                    applyMarkdownFormat('link');
+                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+                    e.preventDefault();
+                    toggleFindBar(true);
+                } else if (e.key === 'Escape' && document.getElementById('find-replace-bar').style.display !== 'none') {
+                    e.preventDefault();
+                    closeFindBar();
                 }
             });
 
@@ -2341,8 +3668,7 @@
         function insertAtCursor(textarea, text) {
             const start = textarea.selectionStart;
             const end = textarea.selectionEnd;
-            textarea.value = textarea.value.substring(0, start) + text + textarea.value.substring(end);
-            textarea.selectionStart = textarea.selectionEnd = start + text.length;
+            replaceEditorRange(textarea, start, end, text, start + text.length, start + text.length);
         }
 
         function setupGlobalShortcuts() {
