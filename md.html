@@ -390,7 +390,7 @@
             padding: 28px 34px; overflow-y: auto; overflow-x: hidden;
             box-shadow: var(--shadow-sm); line-height: 1.72; min-width: 0;
         }
-        #viewer-container { cursor: text; position: relative; }
+        #viewer-container { cursor: text; position: relative; touch-action: manipulation; }
         #viewer-container a, #viewer-container button, #viewer-container input, #viewer-container summary, #viewer-container spoiler { cursor: pointer; }
         body.split-mode-active #viewer-container .active-preview-block {
             background: color-mix(in srgb, var(--accent-soft) 50%, transparent);
@@ -403,11 +403,29 @@
             box-shadow: none; flex-direction: column; overflow: hidden;
         }
         #editor-container .search-bar { margin-bottom: 10px; flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+        .editor-stage {
+            position: relative; flex-grow: 1; min-height: 0; display: flex; flex-direction: column;
+            background: var(--panel-bg); border-radius: 14px; box-shadow: var(--shadow-sm);
+        }
+        #editor-backdrop {
+            display: none; position: absolute; top: 0; left: 0; pointer-events: none;
+            overflow: hidden; white-space: pre-wrap; word-wrap: break-word; overflow-wrap: break-word;
+            color: transparent; border: 1px solid transparent; border-radius: 14px; padding: 22px;
+            font-family: 'JetBrains Mono', Consolas, Monaco, monospace;
+            font-size: 14.5px; line-height: 1.65; z-index: 0; box-sizing: border-box;
+        }
+        .find-hit {
+            background: rgba(250, 204, 21, 0.30); color: transparent; border-radius: 3px;
+        }
+        .find-hit.active {
+            background: rgba(244, 63, 94, 0.48); box-shadow: 0 0 0 1px var(--accent);
+        }
         textarea#markdown-editor {
-            width: 100%; flex-grow: 1; background: var(--panel-bg); color: var(--text-color);
+            position: relative; z-index: 1;
+            width: 100%; flex-grow: 1; background: transparent; color: var(--text-color);
             border: 1px solid var(--border-color); border-radius: 14px; padding: 22px;
             resize: none; font-family: 'JetBrains Mono', Consolas, Monaco, monospace;
-            font-size: 14.5px; line-height: 1.65; outline: none; box-shadow: var(--shadow-sm);
+            font-size: 14.5px; line-height: 1.65; outline: none;
         }
         textarea#markdown-editor:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
@@ -502,19 +520,6 @@
             animation: slideDown 0.18s ease-out;
         }
 
-        .ime-paste-pad {
-            display: none; align-items: center; gap: 8px;
-            padding: 7px 12px; margin-bottom: 8px; flex-shrink: 0;
-            background: var(--panel-bg); border: 1px dashed var(--border-strong); border-radius: 10px;
-            color: var(--text-color); font-size: 12.5px; min-height: 34px; outline: none;
-            overflow: hidden; white-space: nowrap; cursor: text;
-        }
-        .ime-paste-pad:focus {
-            border-color: var(--accent); border-style: solid; box-shadow: 0 0 0 2px var(--accent-soft);
-        }
-        .ime-paste-pad:empty::before {
-            content: attr(data-placeholder); color: var(--muted-text); pointer-events: none;
-        }
         .modal-paste-box {
             min-height: 84px; padding: 14px; border-radius: 12px;
             background: var(--bg-color); border: 2px dashed var(--border-strong);
@@ -527,9 +532,6 @@
         }
         .modal-paste-box:empty::before {
             content: attr(data-placeholder); color: var(--muted-text); pointer-events: none;
-        }
-        @media (pointer: coarse), (max-width: 900px) {
-            .ime-paste-pad { display: flex; }
         }
 
         @media (max-width: 768px) {
@@ -566,7 +568,7 @@
             #viewer-container {
                 padding: 16px 14px calc(38px + env(safe-area-inset-bottom, 0px)) 14px;
             }
-            textarea#markdown-editor {
+            textarea#markdown-editor, #editor-backdrop {
                 padding: 14px 14px calc(20px + env(safe-area-inset-bottom, 0px)) 14px;
                 font-size: 14px;
             }
@@ -828,10 +830,9 @@
                         <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                     </button>
                 </div>
-                <div id="ime-paste-pad" class="ime-paste-pad" contenteditable="true" data-placeholder="Tap here to paste image from Android keyboard clipboard..."></div>
                 <div id="find-replace-bar" class="find-replace-bar" style="display: none;">
                     <div class="find-row">
-                        <input type="text" id="find-input" placeholder="Find in note..." oninput="updateFindMatches()" onkeydown="handleFindKeydown(event)">
+                        <input type="text" id="find-input" placeholder="Find in note..." oninput="updateFindMatches(true)" onkeydown="handleFindKeydown(event)">
                         <span id="find-count" class="find-count">0/0</span>
                         <button type="button" class="format-btn" id="find-case-btn" onclick="toggleFindCase()" title="Match Case">Aa</button>
                         <button type="button" class="format-btn" onclick="findNext(-1)" title="Previous Match (Shift+Enter)">↑</button>
@@ -845,7 +846,10 @@
                         <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 12px;" onclick="replaceAllMatches()">All</button>
                     </div>
                 </div>
-                <textarea id="markdown-editor" placeholder="Write Markdown here... (Paste or drop images, or click 'Paste Img')"></textarea>
+                <div class="editor-stage" id="editor-stage">
+                    <div id="editor-backdrop" aria-hidden="true"></div>
+                    <textarea id="markdown-editor" placeholder="Write Markdown here... (Paste or drop images, or click 'Paste Img')"></textarea>
+                </div>
                 <div class="editor-status-bar">
                     <span id="editor-stats">0 words · 0 chars · 1 min read · Ln 1, Col 1</span>
                     <span>Ctrl+S save · Ctrl+E mode · Ctrl+F find</span>
@@ -2184,20 +2188,22 @@
                 editor.style.display = 'flex';
                 applySplitRatio(50);
                 clearActivePreviewBlock();
+                requestAnimationFrame(() => syncBackdropLayout());
             } else if (mode === 'split') {
                 editor.style.display = 'flex';
                 viewer.style.display = 'block';
                 applySplitRatio(splitRatio);
                 renderMarkdownPreview();
-                if (syncScrollEnabled) {
-                    requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    syncBackdropLayout();
+                    if (syncScrollEnabled) {
                         const textarea = document.getElementById('markdown-editor');
                         if (prevMode === 'view') {
                             ensureCaretVisible(textarea, textarea.selectionStart, true);
                         }
                         syncPreviewToEditorCursor();
-                    });
-                }
+                    }
+                });
             } else {
                 editor.style.display = 'none';
                 viewer.style.display = 'block';
@@ -3234,20 +3240,24 @@
 
         function setupViewerClickToFocus() {
             const viewer = document.getElementById('viewer-container');
-            let downX = 0, downY = 0;
+            let downX = 0, downY = 0, moved = false;
+            let lastTap = { time: 0, x: 0, y: 0 };
+            let lastHandledAt = 0;
 
-            viewer.addEventListener('mousedown', (e) => {
+            viewer.addEventListener('pointerdown', (e) => {
                 downX = e.clientX;
                 downY = e.clientY;
-            });
+                moved = false;
+            }, { passive: true });
 
-            viewer.addEventListener('click', (e) => {
-                if (e.button !== 0) return;
-                if (Math.hypot(e.clientX - downX, e.clientY - downY) > 5) return;
+            viewer.addEventListener('pointermove', (e) => {
+                if (!moved && Math.hypot(e.clientX - downX, e.clientY - downY) > 10) {
+                    moved = true;
+                }
+            }, { passive: true });
+
+            function jumpToClickedPosition(e) {
                 if (e.target.closest('a, button, input, select, textarea, summary, spoiler, video, audio, .copy-code-btn')) return;
-
-                const sel = window.getSelection();
-                if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
 
                 const editor = document.getElementById('markdown-editor');
                 const clickClientY = e.clientY;
@@ -3269,7 +3279,6 @@
                 let blockEl = elNode && elNode.closest ? elNode.closest('[data-char-start][data-char-end]') : null;
 
                 if (!blockEl || !viewer.contains(blockEl)) {
-                    // Fallback: find nearest block vertically to click Y
                     const blocks = Array.from(viewer.querySelectorAll('[data-char-start][data-char-end]'));
                     if (blocks.length === 0) {
                         focusEditorAtOffset(editor.value.length, clickClientY, true);
@@ -3305,6 +3314,40 @@
                 }
 
                 focusEditorAtOffset(targetPos, clickClientY, true);
+            }
+
+            viewer.addEventListener('click', (e) => {
+                if (e.button !== 0 || moved) return;
+                if (e.target.closest('a, button, input, select, textarea, summary, spoiler, video, audio, .copy-code-btn')) return;
+
+                if (noteMode === 'view') {
+                    const now = Date.now();
+                    const isDoubleTap = e.detail === 2 || ((now - lastTap.time <= 420) && (Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) <= 42));
+                    if (!isDoubleTap) {
+                        lastTap = { time: now, x: e.clientX, y: e.clientY };
+                        return;
+                    }
+                    lastTap.time = 0;
+                    lastHandledAt = now;
+                    const sel = window.getSelection();
+                    if (sel) sel.removeAllRanges();
+                    jumpToClickedPosition(e);
+                } else {
+                    const sel = window.getSelection();
+                    if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+                    jumpToClickedPosition(e);
+                }
+            });
+
+            viewer.addEventListener('dblclick', (e) => {
+                if (noteMode !== 'view') return;
+                if (Date.now() - lastHandledAt < 150) return;
+                if (e.target.closest('a, button, input, select, textarea, summary, spoiler, video, audio, .copy-code-btn')) return;
+                lastTap.time = 0;
+                lastHandledAt = Date.now();
+                const sel = window.getSelection();
+                if (sel) sel.removeAllRanges();
+                jumpToClickedPosition(e);
             });
         }
 
@@ -3506,6 +3549,61 @@
         let findMatches = [];
         let findActiveIdx = -1;
 
+        function syncBackdropLayout() {
+            const editor = document.getElementById('markdown-editor');
+            const backdrop = document.getElementById('editor-backdrop');
+            if (!editor || !backdrop || backdrop.style.display === 'none') return;
+            const cs = getComputedStyle(editor);
+            const borderX = parseFloat(cs.borderLeftWidth || 0) + parseFloat(cs.borderRightWidth || 0);
+            const borderY = parseFloat(cs.borderTopWidth || 0) + parseFloat(cs.borderBottomWidth || 0);
+            backdrop.style.width = (editor.clientWidth + borderX) + 'px';
+            backdrop.style.height = (editor.clientHeight + borderY) + 'px';
+            backdrop.style.paddingTop = cs.paddingTop;
+            backdrop.style.paddingRight = cs.paddingRight;
+            backdrop.style.paddingBottom = cs.paddingBottom;
+            backdrop.style.paddingLeft = cs.paddingLeft;
+            backdrop.style.fontSize = cs.fontSize;
+            backdrop.style.lineHeight = cs.lineHeight;
+            backdrop.style.fontFamily = cs.fontFamily;
+            backdrop.scrollTop = editor.scrollTop;
+            backdrop.scrollLeft = editor.scrollLeft;
+        }
+
+        function renderFindHighlights() {
+            const bar = document.getElementById('find-replace-bar');
+            const backdrop = document.getElementById('editor-backdrop');
+            const editor = document.getElementById('markdown-editor');
+            if (!backdrop || !editor) return;
+
+            if (!bar || bar.style.display === 'none' || findMatches.length === 0) {
+                backdrop.style.display = 'none';
+                backdrop.innerHTML = '';
+                return;
+            }
+
+            const text = editor.value || '';
+            let html = '';
+            let lastIdx = 0;
+            for (let i = 0; i < findMatches.length; i++) {
+                const m = findMatches[i];
+                if (m.start > lastIdx) {
+                    html += escapeHtml(text.slice(lastIdx, m.start));
+                }
+                const cls = i === findActiveIdx ? 'find-hit active' : 'find-hit';
+                html += `<mark class="${cls}">${escapeHtml(text.slice(m.start, m.end))}</mark>`;
+                lastIdx = m.end;
+            }
+            if (lastIdx < text.length) {
+                html += escapeHtml(text.slice(lastIdx));
+            }
+            // Trailing newline so final empty line height matches textarea
+            if (text.endsWith('\n')) html += ' ';
+
+            backdrop.innerHTML = html;
+            backdrop.style.display = 'block';
+            syncBackdropLayout();
+        }
+
         function toggleFindBar(forceOpen = null) {
             const bar = document.getElementById('find-replace-bar');
             const btn = document.getElementById('find-toggle-btn');
@@ -3524,6 +3622,9 @@
                 findInput.focus();
                 findInput.select();
             } else {
+                findMatches = [];
+                findActiveIdx = -1;
+                renderFindHighlights();
                 document.getElementById('markdown-editor').focus({ preventScroll: true });
             }
         }
@@ -3552,6 +3653,7 @@
 
             if (!query) {
                 countEl.innerText = '0/0';
+                renderFindHighlights();
                 return;
             }
 
@@ -3567,6 +3669,7 @@
 
             if (findMatches.length === 0) {
                 countEl.innerText = '0/0';
+                renderFindHighlights();
                 return;
             }
 
@@ -3580,7 +3683,11 @@
             }
             findActiveIdx = best;
             countEl.innerText = `${findActiveIdx + 1}/${findMatches.length}`;
-            if (jumpToNearest) selectFindMatch(findActiveIdx, false);
+            if (jumpToNearest) {
+                selectFindMatch(findActiveIdx, false);
+            } else {
+                renderFindHighlights();
+            }
         }
 
         function selectFindMatch(idx, focusEditor = false) {
@@ -3589,6 +3696,7 @@
             const match = findMatches[idx];
             editor.setSelectionRange(match.start, match.end);
             ensureCaretVisible(editor, match.start, true);
+            renderFindHighlights();
             updateEditorStats();
             if (noteMode === 'split' && syncScrollEnabled) syncPreviewToEditorCursor();
             if (focusEditor) editor.focus({ preventScroll: true });
@@ -3671,6 +3779,9 @@
                 lastCursorActivityAt = Date.now();
                 setDirty(true);
                 updateEditorStats();
+                if (document.getElementById('find-replace-bar').style.display !== 'none') {
+                    updateFindMatches(false);
+                }
                 if (noteMode === 'split') {
                     clearTimeout(previewTimer);
                     previewTimer = setTimeout(() => renderMarkdownPreview(), 110);
@@ -3697,10 +3808,12 @@
             });
 
             editor.addEventListener('scroll', () => {
+                syncBackdropLayout();
                 if (noteMode !== 'split' || !syncScrollEnabled) return;
                 if (Date.now() - lastCursorActivityAt < 140) return;
                 syncPreviewToEditorScroll();
             }, { passive: true });
+            window.addEventListener('resize', syncBackdropLayout, { passive: true });
 
             viewer.addEventListener('scroll', () => {
                 if (noteMode !== 'split' || !syncScrollEnabled) return;
@@ -3928,7 +4041,6 @@
                 observer.observe(targetEl, { childList: true, subtree: true });
             }
 
-            wireRichPasteTarget(document.getElementById('ime-paste-pad'), false);
             wireRichPasteTarget(document.getElementById('modal-paste-box'), true);
         }
 
