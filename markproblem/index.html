@@ -1,0 +1,2833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" id="theme-color-meta" content="#0b0f17">
+    <title>MarkProblem — Partial Markdown Extractor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <!-- Marked + DOMPurify -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+
+    <!-- KaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked-katex-extension/lib/index.umd.js"></script>
+
+    <!-- Highlight.js -->
+    <link rel="stylesheet" id="hljs-theme" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg-color: #0b0f17;
+            --panel-bg: #111827;
+            --surface: #172033;
+            --surface-hover: #1e293b;
+            --border: #1f2937;
+            --border-strong: #334155;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #f43f5e;
+            --accent-hover: #e11d48;
+            --accent-soft: rgba(244, 63, 94, 0.14);
+            --emerald: #10b981;
+            --emerald-soft: rgba(16, 185, 129, 0.14);
+            --indigo: #6366f1;
+            --indigo-soft: rgba(99, 102, 241, 0.14);
+            --amber: #f59e0b;
+            --amber-soft: rgba(245, 158, 11, 0.14);
+            --code-bg: #0d131f;
+            --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+        }
+
+        body.theme-light {
+            color-scheme: light;
+            --bg-color: #f8fafc;
+            --panel-bg: #ffffff;
+            --surface: #f1f5f9;
+            --surface-hover: #e2e8f0;
+            --border: #e2e8f0;
+            --border-strong: #cbd5e1;
+            --text: #0f172a;
+            --muted: #64748b;
+            --accent: #e11d48;
+            --accent-hover: #be123c;
+            --accent-soft: rgba(225, 29, 72, 0.1);
+            --emerald: #059669;
+            --emerald-soft: rgba(5, 150, 105, 0.12);
+            --indigo: #4f46e5;
+            --indigo-soft: rgba(79, 70, 229, 0.1);
+            --amber: #d97706;
+            --amber-soft: rgba(217, 119, 6, 0.12);
+            --code-bg: #f8fafc;
+            --shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+        }
+
+        body.theme-black {
+            color-scheme: dark;
+            --bg-color: #000000;
+            --panel-bg: #050505;
+            --surface: #0d0d0f;
+            --surface-hover: #17171b;
+            --border: #1e1e22;
+            --border-strong: #323238;
+            --text: #f4f4f5;
+            --muted: #8e8e93;
+            --code-bg: #08080a;
+            --shadow: none;
+        }
+
+        * { box-sizing: border-box; }
+
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            background-color: var(--bg-color);
+            color: var(--text);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            background-image: radial-gradient(ellipse 75% 40% at 50% -12%, rgba(244, 63, 94, 0.09), transparent);
+        }
+
+        body.theme-light {
+            background-image: radial-gradient(ellipse 75% 40% at 50% -12%, rgba(225, 29, 72, 0.05), transparent);
+        }
+        body.theme-black {
+            background-image: none;
+        }
+
+        .icon {
+            width: 16px;
+            height: 16px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            flex-shrink: 0;
+        }
+
+        /* Header */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 16px;
+            background: color-mix(in srgb, var(--panel-bg) 90%, transparent);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+            z-index: 30;
+            flex-wrap: wrap;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .brand-logo {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #f43f5e, #6366f1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            box-shadow: 0 6px 18px rgba(244, 63, 94, 0.25);
+            flex-shrink: 0;
+        }
+
+        .brand-text h1 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .brand-text p {
+            margin: 0;
+            font-size: 11.5px;
+            color: var(--muted);
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 11px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 12.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.14s, border-color 0.14s, transform 0.08s, color 0.14s;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: var(--surface-hover);
+            border-color: var(--border-strong);
+        }
+
+        .btn:active:not(:disabled) { transform: scale(0.97); }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        .btn-icon { width: 32px; padding: 0; }
+        .btn-sm { height: 26px; padding: 0 8px; font-size: 11.5px; border-radius: 6px; }
+
+        .btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #ffffff;
+            font-weight: 600;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background: var(--accent-hover);
+            border-color: var(--accent-hover);
+        }
+
+        .btn-ghost {
+            background: transparent;
+            border-color: transparent;
+        }
+        .btn-ghost:hover:not(:disabled) {
+            background: var(--surface);
+            border-color: var(--border);
+        }
+
+        .btn.active {
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+            color: var(--accent);
+        }
+
+        /* Mobile View Tabs */
+        .mobile-tabs {
+            display: none;
+            padding: 8px 12px;
+            gap: 6px;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .mobile-tab {
+            flex: 1;
+            height: 34px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--muted);
+            font-family: inherit;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .mobile-tab.active {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+            color: var(--text);
+        }
+
+        .tab-count {
+            font-size: 11px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: var(--bg-color);
+            color: var(--muted);
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .mobile-tab.active .tab-count {
+            background: var(--accent);
+            color: #fff;
+        }
+
+        /* Main Workbench Grid */
+        .workbench {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: minmax(270px, 0.9fr) minmax(380px, 1.45fr) minmax(300px, 1.05fr);
+            gap: 0;
+        }
+
+        .workbench.source-collapsed {
+            grid-template-columns: 42px minmax(420px, 1.45fr) minmax(320px, 1.1fr);
+        }
+
+        .pane {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            min-width: 0;
+            border-right: 1px solid var(--border);
+            background: var(--bg-color);
+        }
+        .pane:last-child { border-right: none; }
+
+        .pane-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px 14px;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+            min-height: 46px;
+        }
+
+        .pane-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--muted);
+        }
+
+        .pane-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .segmented {
+            display: inline-flex;
+            background: var(--bg-color);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 2px;
+            gap: 2px;
+        }
+
+        .seg-btn {
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-family: inherit;
+            font-size: 11.5px;
+            font-weight: 500;
+            padding: 4px 9px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.12s, color 0.12s;
+        }
+
+        .seg-btn:hover { color: var(--text); }
+        .seg-btn.active {
+            background: var(--surface);
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        /* Collapsed Source Rail */
+        .workbench.source-collapsed #pane-source .pane-body,
+        .workbench.source-collapsed #pane-source .pane-footer,
+        .workbench.source-collapsed #pane-source .pane-title-text,
+        .workbench.source-collapsed #pane-source .source-subtabs {
+            display: none;
+        }
+        .workbench.source-collapsed #pane-source .pane-header {
+            flex-direction: column;
+            padding: 10px 4px;
+            height: 100%;
+            justify-content: flex-start;
+            border-bottom: none;
+        }
+
+        /* Source Pane */
+        .pane-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .source-textarea {
+            flex: 1;
+            width: 100%;
+            border: none;
+            outline: none;
+            resize: none;
+            padding: 14px 16px;
+            background: transparent;
+            color: var(--text);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12.5px;
+            line-height: 1.6;
+            tab-size: 4;
+        }
+
+        .source-textarea::placeholder { color: var(--muted); opacity: 0.7; }
+
+        .pane-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 14px;
+            background: var(--panel-bg);
+            border-top: 1px solid var(--border);
+            font-size: 11.5px;
+            color: var(--muted);
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
+
+        .mono-stat {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+        }
+
+        /* Outline TOC inside Source Pane */
+        .outline-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            display: none;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .outline-list.active { display: flex; }
+
+        .outline-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: background-color 0.12s, border-color 0.12s;
+        }
+        .outline-item:hover {
+            background: var(--surface);
+            border-color: var(--border);
+        }
+
+        .outline-title {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            flex: 1;
+            font-size: 12.5px;
+            color: var(--text);
+        }
+
+        .outline-title span {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .outline-depth {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            padding: 1px 5px;
+            border-radius: 4px;
+            background: var(--surface);
+            color: var(--accent);
+            border: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        /* Center Pane: Pick Parts */
+        .picker-toolbar {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 10px 14px;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .toolbar-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .search-box {
+            position: relative;
+            flex: 1;
+            min-width: 160px;
+        }
+
+        .search-box .icon {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--muted);
+            width: 14px;
+            height: 14px;
+            pointer-events: none;
+        }
+
+        .search-box input {
+            width: 100%;
+            height: 30px;
+            padding: 0 28px 0 30px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg-color);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 12.5px;
+            outline: none;
+        }
+        .search-box input:focus {
+            border-color: var(--accent);
+        }
+
+        .search-clear {
+            position: absolute;
+            right: 6px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            cursor: pointer;
+            padding: 2px;
+            display: none;
+        }
+        .search-clear.visible { display: flex; }
+
+        .filter-pills {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            padding-bottom: 1px;
+        }
+        .filter-pills::-webkit-scrollbar { display: none; }
+
+        .pill {
+            height: 24px;
+            padding: 0 9px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: var(--bg-color);
+            color: var(--muted);
+            font-family: inherit;
+            font-size: 11.5px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.12s;
+        }
+        .pill:hover { color: var(--text); border-color: var(--border-strong); }
+        .pill.active {
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .blocks-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px 14px 48px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .empty-state {
+            margin: auto;
+            max-width: 420px;
+            text-align: center;
+            padding: 32px 20px;
+            border: 1px dashed var(--border-strong);
+            border-radius: 16px;
+            background: color-mix(in srgb, var(--panel-bg) 60%, transparent);
+        }
+        .empty-state h3 { margin: 12px 0 6px; font-size: 16px; }
+        .empty-state p { margin: 0 0 16px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+        .empty-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+        /* Block Cards */
+        .block-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            transition: border-color 0.14s, background-color 0.14s, box-shadow 0.14s;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .block-card:hover {
+            border-color: var(--border-strong);
+        }
+
+        .block-card.selected {
+            border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+            background: color-mix(in srgb, var(--panel-bg) 92%, var(--accent) 8%);
+            box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
+        }
+
+        .block-card.partial {
+            border-color: color-mix(in srgb, var(--indigo) 65%, transparent);
+            background: color-mix(in srgb, var(--panel-bg) 93%, var(--indigo) 7%);
+        }
+
+        .block-card.trimmed {
+            border-color: color-mix(in srgb, var(--amber) 65%, transparent);
+        }
+
+        .block-card.heading-card {
+            border-left: 3px solid var(--accent);
+        }
+
+        .block-card.section-collapsed-child {
+            display: none;
+        }
+
+        .block-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 7px 10px;
+            border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+            background: color-mix(in srgb, var(--surface) 55%, transparent);
+            user-select: none;
+            cursor: pointer;
+        }
+
+        .block-head-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .block-check {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--accent);
+            cursor: pointer;
+            margin: 0;
+            flex-shrink: 0;
+        }
+
+        .type-badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10.5px;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 6px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        .type-badge.heading { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+        .type-badge.code { color: var(--indigo); background: var(--indigo-soft); border-color: transparent; }
+        .type-badge.list { color: var(--emerald); background: var(--emerald-soft); border-color: transparent; }
+        .type-badge.table { color: var(--amber); background: var(--amber-soft); border-color: transparent; }
+
+        .meta-tag {
+            font-size: 11px;
+            color: var(--muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .trimmed-pill {
+            font-size: 10.5px;
+            font-weight: 600;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: var(--amber-soft);
+            color: var(--amber);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .block-head-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .block-body {
+            padding: 10px 13px;
+            font-size: 13.5px;
+            line-height: 1.6;
+            overflow-x: auto;
+        }
+
+        .block-body.raw-mode {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            word-break: break-word;
+            color: var(--text);
+            background: color-mix(in srgb, var(--code-bg) 70%, transparent);
+        }
+
+        /* Markdown rendered styles inside block cards and output preview */
+        .md-render > *:first-child { margin-top: 0 !important; }
+        .md-render > *:last-child { margin-bottom: 0 !important; }
+        .md-render h1, .md-render h2, .md-render h3, .md-render h4, .md-render h5, .md-render h6 {
+            margin: 0.4em 0 0.35em;
+            font-weight: 700;
+            line-height: 1.3;
+            letter-spacing: -0.015em;
+        }
+        .md-render h1 { font-size: 1.45em; }
+        .md-render h2 { font-size: 1.25em; }
+        .md-render h3 { font-size: 1.1em; }
+        .md-render h4 { font-size: 1em; }
+        .md-render p { margin: 0.45em 0; }
+        .md-render a { color: var(--accent); text-decoration: none; }
+        .md-render a:hover { text-decoration: underline; }
+        .md-render ul, .md-render ol { margin: 0.35em 0; padding-left: 1.5em; }
+        .md-render li { margin: 0.2em 0; }
+        .md-render blockquote {
+            margin: 0.4em 0;
+            padding: 4px 12px;
+            border-left: 3px solid var(--accent);
+            background: var(--surface);
+            border-radius: 0 8px 8px 0;
+            color: var(--muted);
+        }
+        .md-render code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.88em;
+            background: var(--surface);
+            padding: 2px 5px;
+            border-radius: 5px;
+            border: 1px solid var(--border);
+        }
+        .md-render pre {
+            margin: 0.4em 0;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: var(--code-bg);
+            border: 1px solid var(--border);
+            overflow-x: auto;
+        }
+        .md-render pre code {
+            background: transparent;
+            border: none;
+            padding: 0;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+        .md-render table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12.5px;
+            margin: 0.3em 0;
+        }
+        .md-render th, .md-render td {
+            border: 1px solid var(--border);
+            padding: 6px 10px;
+            text-align: left;
+        }
+        .md-render th {
+            background: var(--surface);
+            font-weight: 600;
+        }
+        .md-render hr {
+            border: none;
+            border-top: 1px solid var(--border-strong);
+            margin: 8px 0;
+        }
+        .md-render img {
+            max-width: 100%;
+            border-radius: 8px;
+        }
+
+        /* Sub-items Split Drawer */
+        .subitems-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .subitems-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 5px 8px;
+            border-radius: 7px;
+            background: var(--surface);
+            font-size: 11.5px;
+            color: var(--muted);
+        }
+
+        .subitem-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            padding: 7px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg-color);
+            cursor: pointer;
+            transition: border-color 0.12s, background-color 0.12s;
+        }
+        .subitem-row:hover { border-color: var(--border-strong); }
+        .subitem-row.checked {
+            border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+            background: color-mix(in srgb, var(--bg-color) 90%, var(--accent) 10%);
+        }
+        .subitem-row input[type="checkbox"] {
+            margin-top: 3px;
+            accent-color: var(--accent);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .subitem-content {
+            flex: 1;
+            min-width: 0;
+            font-size: 12.5px;
+            line-height: 1.5;
+        }
+        .subitem-content.raw {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        /* Output Pane */
+        .output-options {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 14px;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+
+        .toggle-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            user-select: none;
+            color: var(--text);
+        }
+        .toggle-label input { accent-color: var(--accent); cursor: pointer; }
+
+        .select-mini {
+            background: var(--bg-color);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 3px 7px;
+            font-family: inherit;
+            font-size: 11.5px;
+            outline: none;
+        }
+
+        .output-textarea {
+            flex: 1;
+            width: 100%;
+            border: none;
+            outline: none;
+            resize: none;
+            padding: 14px 16px;
+            background: transparent;
+            color: var(--text);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12.5px;
+            line-height: 1.6;
+        }
+
+        .output-preview {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 18px;
+            font-size: 14px;
+            line-height: 1.65;
+            display: none;
+        }
+        .output-preview.active { display: block; }
+
+        .export-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px 14px;
+            background: var(--panel-bg);
+            border-top: 1px solid var(--border);
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+
+        .export-buttons {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        /* Floating Selection Snip Popover */
+        .snip-popover {
+            position: fixed;
+            z-index: 90;
+            display: none;
+            align-items: center;
+            gap: 4px;
+            padding: 4px;
+            border-radius: 10px;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-strong);
+            box-shadow: var(--shadow);
+        }
+        .snip-popover.visible { display: flex; }
+
+        /* Drag & Drop Overlay */
+        .drop-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 120;
+            background: rgba(11, 15, 23, 0.82);
+            backdrop-filter: blur(6px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .drop-overlay.visible { display: flex; }
+        .drop-box {
+            border: 2px dashed var(--accent);
+            background: var(--panel-bg);
+            padding: 36px 48px;
+            border-radius: 18px;
+            text-align: center;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(90px);
+            opacity: 0;
+            z-index: 150;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+            padding: 9px 16px;
+            border-radius: 10px;
+            box-shadow: var(--shadow);
+            font-size: 13px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+            transition: transform 0.22s ease, opacity 0.22s ease;
+        }
+        .toast.visible {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* Responsive Mobile Layout */
+        @media (max-width: 980px) {
+            .mobile-tabs { display: flex; }
+            .workbench,
+            .workbench.source-collapsed {
+                grid-template-columns: 1fr;
+            }
+            .pane {
+                display: none;
+                border-right: none;
+            }
+            .pane.mobile-active {
+                display: flex;
+            }
+            #collapse-source-btn { display: none; }
+            .brand-text p { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-logo" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M6 3v12"/><circle cx="6" cy="18" r="3"/><path d="M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M18 9v2a4 4 0 0 1-4 4H6"/></svg>
+            </div>
+            <div class="brand-text">
+                <h1>MarkProblem</h1>
+                <p>Paste huge markdown, pick only the parts you want</p>
+            </div>
+        </div>
+
+        <div class="topbar-actions">
+            <button class="btn" id="paste-btn" title="Paste markdown from clipboard (Ctrl+Shift+V)">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+                <span>Paste</span>
+            </button>
+            <button class="btn" id="upload-btn" title="Load a .md or .txt file">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Open .md</span>
+            </button>
+            <input type="file" id="file-input" accept=".md,.markdown,.txt,.mdx" hidden>
+            <button class="btn" id="sample-btn" title="Load sample markdown">
+                <svg class="icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span>Sample</span>
+            </button>
+            <button class="btn" id="clear-btn" title="Clear input and selections">
+                <svg class="icon" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                <span>Clear</span>
+            </button>
+            <button class="btn btn-icon" id="theme-btn" title="Switch theme (Dark / Light / Black)" aria-label="Switch theme">
+                <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            </button>
+            <a class="btn btn-icon" href="../index.html" title="Back to Tool Hub" aria-label="Back to Tool Hub">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            </a>
+        </div>
+    </header>
+
+    <nav class="mobile-tabs" aria-label="Workspace sections">
+        <button class="mobile-tab" data-tab="source">Source</button>
+        <button class="mobile-tab active" data-tab="picker">Pick Parts <span class="tab-count" id="mob-picked-count">0</span></button>
+        <button class="mobile-tab" data-tab="output">Output <span class="tab-count" id="mob-lines-count">0L</span></button>
+    </nav>
+
+    <main class="workbench" id="workbench">
+        <!-- LEFT PANE: SOURCE -->
+        <section class="pane" id="pane-source" data-pane="source">
+            <div class="pane-header">
+                <div class="pane-title">
+                    <button class="btn btn-icon btn-sm" id="collapse-source-btn" title="Collapse/Expand source pane" aria-label="Toggle source pane">
+                        <svg class="icon" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+                    </button>
+                    <span class="pane-title-text">Source</span>
+                </div>
+                <div class="pane-controls source-subtabs">
+                    <div class="segmented">
+                        <button class="seg-btn active" data-source-view="raw">Raw</button>
+                        <button class="seg-btn" data-source-view="outline">Outline</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pane-body">
+                <textarea
+                    id="source-input"
+                    class="source-textarea"
+                    placeholder="Paste your markdown here (or drop a .md file anywhere)..."
+                    spellcheck="false"
+                ></textarea>
+                <div id="outline-list" class="outline-list"></div>
+            </div>
+
+            <div class="pane-footer">
+                <span class="mono-stat" id="source-stats">0 lines · 0 chars</span>
+                <button class="btn btn-sm" id="extract-source-sel-btn" title="Keep only the text highlighted in the source box" disabled>
+                    <svg class="icon" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+                    <span>Copy Highlight</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- CENTER PANE: PICK PARTS -->
+        <section class="pane mobile-active" id="pane-picker" data-pane="picker">
+            <div class="pane-header">
+                <div class="pane-title">
+                    <span>Pick Parts</span>
+                    <span class="mono-stat" id="picker-summary">0 / 0</span>
+                </div>
+                <div class="pane-controls">
+                    <button class="btn btn-sm" id="undo-btn" title="Undo selection change (Ctrl+Z)" disabled>
+                        <svg class="icon" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+                        <span>Undo</span>
+                    </button>
+                    <div class="segmented" title="How blocks are displayed">
+                        <button class="seg-btn active" data-block-mode="rendered">Preview</button>
+                        <button class="seg-btn" data-block-mode="raw">Raw MD</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="picker-toolbar">
+                <div class="toolbar-row">
+                    <div class="search-box">
+                        <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="text" id="block-search" placeholder="Filter blocks by keyword or language... ( / )">
+                        <button class="search-clear" id="search-clear-btn" aria-label="Clear filter">
+                            <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                    </div>
+                    <button class="btn btn-sm" id="select-all-btn" title="Select all visible blocks">Select All</button>
+                    <button class="btn btn-sm" id="select-none-btn" title="Deselect all blocks">None</button>
+                    <button class="btn btn-sm" id="invert-btn" title="Flip selected and unselected blocks">Invert</button>
+                </div>
+                <div class="toolbar-row" style="justify-content: space-between;">
+                    <div class="filter-pills" id="type-filters">
+                        <button class="pill active" data-type="all">All</button>
+                        <button class="pill" data-type="heading">Headings</button>
+                        <button class="pill" data-type="text">Text</button>
+                        <button class="pill" data-type="code">Code</button>
+                        <button class="pill" data-type="list">Lists</button>
+                        <button class="pill" data-type="table">Tables</button>
+                        <button class="pill" data-type="blockquote">Quotes</button>
+                        <button class="pill" data-type="math">Math</button>
+                    </div>
+                    <div class="toolbar-row" style="gap: 4px;">
+                        <button class="pill" id="quick-code-btn" title="Select only code blocks">+ Code Only</button>
+                        <button class="pill" id="quick-headings-btn" title="Select only headings">+ Headings</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="blocks-scroll" id="blocks-container"></div>
+        </section>
+
+        <!-- RIGHT PANE: OUTPUT -->
+        <section class="pane" id="pane-output" data-pane="output">
+            <div class="pane-header">
+                <div class="pane-title">
+                    <span>Extracted</span>
+                    <span class="mono-stat" id="output-stats">0 chars</span>
+                </div>
+                <div class="pane-controls">
+                    <div class="segmented">
+                        <button class="seg-btn active" data-output-view="markdown">Markdown</button>
+                        <button class="seg-btn" data-output-view="preview">Preview</button>
+                        <button class="seg-btn" data-output-view="plain">Plain</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="output-options">
+                <label class="toggle-label" title="Automatically include parent headings above selected blocks">
+                    <input type="checkbox" id="opt-parent-headings">
+                    <span>Keep parent headings</span>
+                </label>
+                <label class="toggle-label" title="Separator placed between selected blocks">
+                    <span style="color: var(--muted);">Join:</span>
+                    <select id="opt-separator" class="select-mini">
+                        <option value="blank">Blank line</option>
+                        <option value="single">Single newline</option>
+                        <option value="hr">Divider (---)</option>
+                    </select>
+                </label>
+                <button class="btn btn-sm" id="reset-manual-edit-btn" style="display:none; margin-left:auto;" title="Discard manual edits and re-sync from selection">
+                    Re-sync
+                </button>
+            </div>
+
+            <div class="pane-body">
+                <textarea
+                    id="output-textarea"
+                    class="output-textarea"
+                    placeholder="Select blocks or sub-items on the left — your extracted markdown appears here..."
+                    spellcheck="false"
+                ></textarea>
+                <div id="output-preview" class="output-preview md-render"></div>
+            </div>
+
+            <div class="export-bar">
+                <div class="export-buttons">
+                    <button class="btn btn-primary" id="copy-md-btn" title="Copy extracted markdown (Ctrl+Shift+C)">
+                        <svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                        <span>Copy Markdown</span>
+                    </button>
+                    <button class="btn" id="copy-plain-btn" title="Copy clean plain text without markdown syntax">
+                        <span>Copy Plain</span>
+                    </button>
+                    <button class="btn" id="copy-rich-btn" title="Copy formatted rich text for Docs / Notion / Email">
+                        <span>Copy Rich</span>
+                    </button>
+                </div>
+                <button class="btn" id="download-btn" title="Download extracted markdown as .md file">
+                    <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>.md</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Floating Highlight-to-Trim Popover -->
+    <div class="snip-popover" id="snip-popover">
+        <button class="btn btn-sm btn-primary" id="snip-trim-btn" title="Keep only this highlighted part for this block">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+            <span>Keep Only Highlight</span>
+        </button>
+        <button class="btn btn-sm" id="snip-copy-btn">Copy</button>
+    </div>
+
+    <!-- Drop Overlay -->
+    <div class="drop-overlay" id="drop-overlay">
+        <div class="drop-box">
+            <svg class="icon" style="width:36px;height:36px;color:var(--accent);margin-bottom:8px;" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <h3 style="margin:0 0 6px;">Drop Markdown File</h3>
+            <p style="margin:0;color:var(--muted);font-size:13px;">Release to load and split into selectable parts</p>
+        </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite">
+        <svg class="icon" style="color:var(--emerald);" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        <span id="toast-msg">Copied!</span>
+    </div>
+
+    <script>
+        (() => {
+            const STORAGE_KEY = 'markproblem_state_v1';
+            const THEME_KEY = 'markproblem_theme_v1';
+
+            // Configure marked + KaTeX safely
+            const hasMarked = typeof window.marked !== 'undefined';
+            const hasPurify = typeof window.DOMPurify !== 'undefined';
+
+            if (hasMarked) {
+                const renderer = new marked.Renderer();
+                renderer.link = function(token) {
+                    const href = (typeof token === 'object' ? token.href : arguments[0]) || '';
+                    const title = (typeof token === 'object' ? token.title : arguments[1]) || '';
+                    const text = (typeof token === 'object' ? token.text : arguments[2]) || '';
+                    return `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer" title="${escapeAttr(title)}">${text}</a>`;
+                };
+                marked.setOptions({ renderer, gfm: true, breaks: true });
+                if (window.markedKatex) {
+                    marked.use(window.markedKatex({ throwOnError: false }));
+                }
+            }
+
+            if (hasPurify) {
+                DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+                    if ('target' in node && node.getAttribute('target') === '_blank') {
+                        node.setAttribute('rel', 'noopener noreferrer');
+                    }
+                });
+            }
+
+            const SANITIZE_OPTS = {
+                ADD_TAGS: ['math', 'mi', 'mo', 'mn', 'ms', 'mspace', 'mtext', 'menclose', 'merror', 'mfenced', 'mfrac', 'mpadded', 'mphantom', 'mroot', 'mrow', 'msqrt', 'mstyle', 'semantics', 'annotation', 'annotation-xml', 'input'],
+                ADD_ATTR: ['target', 'class', 'style', 'type', 'checked', 'disabled', 'xmlns', 'display', 'encoding', 'mathvariant']
+            };
+
+            // State
+            const state = {
+                source: '',
+                sourceView: 'raw',      // 'raw' | 'outline'
+                blockMode: 'rendered',  // 'rendered' | 'raw'
+                outputView: 'markdown', // 'markdown' | 'preview' | 'plain'
+                typeFilter: 'all',
+                searchQuery: '',
+                includeParentHeadings: false,
+                separator: 'blank',
+                blocks: [],
+                linksMap: {},
+                selectedBlocks: new Set(),
+                splitOpen: new Set(),
+                selectedSubItems: new Map(), // blockId -> Set<number>
+                trimmedBlocks: new Map(),    // blockId -> string
+                collapsedSections: new Set(),
+                lastClickedBlockIndex: null,
+                manualOutputOverride: null,
+                undoStack: [],
+                activeSnip: null // { blockId, text }
+            };
+
+            // Elements
+            const el = {
+                workbench: document.getElementById('workbench'),
+                sourceInput: document.getElementById('source-input'),
+                sourceStats: document.getElementById('source-stats'),
+                outlineList: document.getElementById('outline-list'),
+                extractSourceSelBtn: document.getElementById('extract-source-sel-btn'),
+                collapseSourceBtn: document.getElementById('collapse-source-btn'),
+                blocksContainer: document.getElementById('blocks-container'),
+                pickerSummary: document.getElementById('picker-summary'),
+                blockSearch: document.getElementById('block-search'),
+                searchClearBtn: document.getElementById('search-clear-btn'),
+                typeFilters: document.getElementById('type-filters'),
+                undoBtn: document.getElementById('undo-btn'),
+                outputTextarea: document.getElementById('output-textarea'),
+                outputPreview: document.getElementById('output-preview'),
+                outputStats: document.getElementById('output-stats'),
+                optParentHeadings: document.getElementById('opt-parent-headings'),
+                optSeparator: document.getElementById('opt-separator'),
+                resetManualEditBtn: document.getElementById('reset-manual-edit-btn'),
+                snipPopover: document.getElementById('snip-popover'),
+                snipTrimBtn: document.getElementById('snip-trim-btn'),
+                snipCopyBtn: document.getElementById('snip-copy-btn'),
+                dropOverlay: document.getElementById('drop-overlay'),
+                fileInput: document.getElementById('file-input'),
+                toast: document.getElementById('toast'),
+                toastMsg: document.getElementById('toast-msg'),
+                mobPickedCount: document.getElementById('mob-picked-count'),
+                mobLinesCount: document.getElementById('mob-lines-count'),
+                hljsTheme: document.getElementById('hljs-theme'),
+                themeMeta: document.getElementById('theme-color-meta')
+            };
+
+            // Helpers
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function escapeAttr(str) {
+                return escapeHtml(str).replace(/'/g, '&#39;');
+            }
+
+            let toastTimer = null;
+            function showToast(msg) {
+                el.toastMsg.textContent = msg;
+                el.toast.classList.add('visible');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => el.toast.classList.remove('visible'), 2000);
+            }
+
+            function sanitize(html) {
+                if (hasPurify) return DOMPurify.sanitize(html, SANITIZE_OPTS);
+                return html;
+            }
+
+            function renderTokensToHtml(tokenList, linksMap) {
+                if (!hasMarked) {
+                    return `<pre>${escapeHtml(tokenList.map(t => t.raw || '').join('\n\n'))}</pre>`;
+                }
+                const arr = [...tokenList];
+                arr.links = linksMap || {};
+                return sanitize(marked.parser(arr));
+            }
+
+            function renderMarkdownStringToHtml(md) {
+                if (!md) return '';
+                if (!hasMarked) return `<pre>${escapeHtml(md)}</pre>`;
+                const tokens = marked.lexer(md);
+                return sanitize(marked.parser(tokens));
+            }
+
+            function highlightCodeInside(container) {
+                if (!window.hljs) return;
+                container.querySelectorAll('pre code').forEach((block) => {
+                    try { hljs.highlightElement(block); } catch (_) {}
+                });
+            }
+
+            function htmlToPlainText(html) {
+                if (!html) return '';
+                const div = document.createElement('div');
+                div.innerHTML = html;
+                div.querySelectorAll('.katex-mathml').forEach(n => n.remove());
+
+                const lines = [];
+                function walk(node) {
+                    if (node.nodeType === Node.TEXT_NODE) {
+                        return node.textContent;
+                    }
+                    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+                    const tag = node.tagName.toLowerCase();
+                    if (tag === 'br') return '\n';
+                    if (tag === 'hr') return '\n---\n';
+
+                    if (tag === 'pre') {
+                        return '\n' + (node.textContent || '').replace(/\n+$/, '') + '\n';
+                    }
+
+                    if (tag === 'table') {
+                        const rows = [];
+                        node.querySelectorAll('tr').forEach(tr => {
+                            const cells = [];
+                            tr.querySelectorAll('th, td').forEach(c => {
+                                cells.push((c.textContent || '').trim().replace(/\s+/g, ' '));
+                            });
+                            if (cells.length) rows.push(cells.join('\t'));
+                        });
+                        return '\n' + rows.join('\n') + '\n';
+                    }
+
+                    if (tag === 'li') {
+                        const parentTag = node.parentElement ? node.parentElement.tagName.toLowerCase() : 'ul';
+                        const idx = Array.from(node.parentElement ? node.parentElement.children : []).indexOf(node) + 1;
+                        const prefix = parentTag === 'ol' ? `${idx}. ` : '- ';
+                        let content = '';
+                        node.childNodes.forEach(ch => { content += walk(ch); });
+                        return prefix + content.trim() + '\n';
+                    }
+
+                    let inner = '';
+                    node.childNodes.forEach(ch => { inner += walk(ch); });
+
+                    if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'blockquote', 'ul', 'ol', 'div'].includes(tag)) {
+                        return '\n' + inner.trim() + '\n';
+                    }
+                    return inner;
+                }
+
+                const rawText = walk(div);
+                return rawText
+                    .replace(/\n{3,}/g, '\n\n')
+                    .trim();
+            }
+
+            // Fallback block parser if marked CDN fails offline
+            function fallbackLex(md) {
+                const parts = md.split(/\n{2,}/).filter(p => p.trim() !== '');
+                const tokens = parts.map(raw => {
+                    const trimmed = raw.trim();
+                    if (/^#{1,6}\s/.test(trimmed)) {
+                        const m = trimmed.match(/^(#{1,6})\s+(.*)$/);
+                        return { type: 'heading', depth: m[1].length, text: m[2], raw };
+                    }
+                    if (/^```/.test(trimmed)) {
+                        const lang = (trimmed.match(/^```([^\s]*)/) || [])[1] || '';
+                        return { type: 'code', lang, text: trimmed.replace(/^```[^\n]*\n?/, '').replace(/\n?```$/, ''), raw };
+                    }
+                    return { type: 'paragraph', text: trimmed, raw };
+                });
+                tokens.links = {};
+                return tokens;
+            }
+
+            // Build sub-items lazily for split feature
+            function ensureSubItems(block) {
+                if (block.subItems) return block.subItems;
+
+                if (block.type === 'list' && block.token && Array.isArray(block.token.items) && block.token.items.length > 1) {
+                    block.subItems = {
+                        mode: 'list',
+                        items: block.token.items.map((item, idx) => ({
+                            id: idx,
+                            raw: (item.raw || '').replace(/\n+$/, ''),
+                            token: item
+                        }))
+                    };
+                    return block.subItems;
+                }
+
+                if (block.type === 'table' && block.token && Array.isArray(block.token.rows) && block.token.rows.length > 0) {
+                    const rawLines = block.raw.split('\n');
+                    if (rawLines.length >= 3) {
+                        const headerRaw = rawLines[0] + '\n' + rawLines[1];
+                        const bodyLines = rawLines.slice(2).filter(l => l.trim() !== '');
+                        block.subItems = {
+                            mode: 'table',
+                            headerRaw,
+                            headerCells: (block.token.header || []).map(h => h.text || ''),
+                            items: bodyLines.map((line, idx) => ({
+                                id: idx,
+                                raw: line,
+                                cells: (block.token.rows[idx] || []).map(c => c.text || '')
+                            }))
+                        };
+                        return block.subItems;
+                    }
+                }
+
+                if (block.type === 'paragraph' || block.type === 'blockquote') {
+                    const lines = block.raw.split('\n').filter(l => l.trim() !== '');
+                    if (lines.length > 1) {
+                        block.subItems = {
+                            mode: 'lines',
+                            items: lines.map((line, idx) => ({
+                                id: idx,
+                                raw: block.type === 'blockquote' && !line.trimStart().startsWith('>')
+                                    ? `> ${line}`
+                                    : line
+                            }))
+                        };
+                        return block.subItems;
+                    }
+                    // Single long paragraph: split by sentence boundaries
+                    const sentences = block.raw
+                        .replace(/([.!?])\s+(?=[A-Z0-9"'(\[])/g, '$1\u0000')
+                        .split('\u0000')
+                        .map(s => s.trim())
+                        .filter(Boolean);
+                    if (sentences.length > 1) {
+                        block.subItems = {
+                            mode: 'sentences',
+                            items: sentences.map((s, idx) => ({
+                                id: idx,
+                                raw: s
+                            }))
+                        };
+                        return block.subItems;
+                    }
+                }
+
+                return null;
+            }
+
+            function canSplitBlock(block) {
+                if (block.type === 'list') return block.token && block.token.items && block.token.items.length > 1;
+                if (block.type === 'table') return block.token && block.token.rows && block.token.rows.length > 1;
+                if (block.type === 'paragraph' || block.type === 'blockquote') {
+                    return ensureSubItems(block) !== null;
+                }
+                return false;
+            }
+
+            function getFilterCategory(block) {
+                if (block.type === 'heading') return 'heading';
+                if (block.type === 'code') return 'code';
+                if (block.type === 'list') return 'list';
+                if (block.type === 'table') return 'table';
+                if (block.type === 'blockquote') return 'blockquote';
+                if (block.type === 'blockKatex' || block.type === 'math') return 'math';
+                return 'text';
+            }
+
+            function getBadgeInfo(block) {
+                switch (block.type) {
+                    case 'heading': return { label: `H${block.depth}`, cls: 'heading', meta: '' };
+                    case 'code': return { label: block.lang ? `Code · ${block.lang}` : 'Code', cls: 'code', meta: `${block.raw.split('\n').length} lines` };
+                    case 'list': {
+                        const count = block.token?.items?.length || 0;
+                        return { label: block.token?.ordered ? 'Ordered List' : 'List', cls: 'list', meta: `${count} items` };
+                    }
+                    case 'table': {
+                        const rows = block.token?.rows?.length || 0;
+                        const cols = block.token?.header?.length || 0;
+                        return { label: 'Table', cls: 'table', meta: `${rows} rows × ${cols} cols` };
+                    }
+                    case 'blockquote': return { label: 'Quote', cls: '', meta: '' };
+                    case 'hr': return { label: 'Divider', cls: '', meta: '' };
+                    case 'html': return { label: 'HTML', cls: '', meta: '' };
+                    case 'def': return { label: 'Link Ref', cls: '', meta: '' };
+                    case 'blockKatex': return { label: 'Math', cls: '', meta: '' };
+                    default: return { label: 'Paragraph', cls: '', meta: `${block.raw.split(/\s+/).filter(Boolean).length} words` };
+                }
+            }
+
+            // Parse Source Markdown into Blocks
+            function parseSource(preserveSelections = false) {
+                const raw = (state.source || '').replace(/\r\n?/g, '\n');
+                const tokens = hasMarked ? marked.lexer(raw) : fallbackLex(raw);
+                state.linksMap = tokens.links || {};
+
+                const blocks = [];
+                let bIdx = 0;
+                for (const tok of tokens) {
+                    if (tok.type === 'space') continue;
+                    const rawTrimmed = (tok.raw || '').replace(/\n+$/, '');
+                    if (!rawTrimmed && tok.type !== 'hr') continue;
+
+                    const block = {
+                        id: `b-${bIdx}`,
+                        index: bIdx,
+                        type: tok.type,
+                        depth: tok.type === 'heading' ? tok.depth : 0,
+                        lang: tok.type === 'code' ? (tok.lang || '').trim() : '',
+                        raw: rawTrimmed,
+                        token: tok,
+                        searchText: `${tok.type} ${tok.lang || ''} ${rawTrimmed}`.toLowerCase(),
+                        sectionRange: null,
+                        subItems: null
+                    };
+                    blocks.push(block);
+                    bIdx++;
+                }
+
+                // Compute heading section ranges
+                for (let i = 0; i < blocks.length; i++) {
+                    if (blocks[i].type === 'heading') {
+                        const myDepth = blocks[i].depth;
+                        let end = i;
+                        for (let j = i + 1; j < blocks.length; j++) {
+                            if (blocks[j].type === 'heading' && blocks[j].depth <= myDepth) break;
+                            end = j;
+                        }
+                        blocks[i].sectionRange = [i + 1, end];
+                    }
+                }
+
+                state.blocks = blocks;
+
+                if (!preserveSelections) {
+                    state.selectedBlocks.clear();
+                    state.splitOpen.clear();
+                    state.selectedSubItems.clear();
+                    state.trimmedBlocks.clear();
+                    state.collapsedSections.clear();
+                    state.lastClickedBlockIndex = null;
+                    state.manualOutputOverride = null;
+                } else {
+                    const validIds = new Set(blocks.map(b => b.id));
+                    for (const id of [...state.selectedBlocks]) if (!validIds.has(id)) state.selectedBlocks.delete(id);
+                    for (const id of [...state.splitOpen]) if (!validIds.has(id)) state.splitOpen.delete(id);
+                    for (const id of [...state.selectedSubItems.keys()]) if (!validIds.has(id)) state.selectedSubItems.delete(id);
+                    for (const id of [...state.trimmedBlocks.keys()]) if (!validIds.has(id)) state.trimmedBlocks.delete(id);
+                    for (const id of [...state.collapsedSections]) if (!validIds.has(id)) state.collapsedSections.delete(id);
+                }
+
+                updateSourceStats();
+                renderOutline();
+                renderBlocks();
+                updateOutput();
+                saveToStorage();
+            }
+
+            // Undo History
+            function pushUndo() {
+                state.undoStack.push({
+                    selectedBlocks: new Set(state.selectedBlocks),
+                    selectedSubItems: new Map([...state.selectedSubItems.entries()].map(([k, v]) => [k, new Set(v)])),
+                    trimmedBlocks: new Map(state.trimmedBlocks)
+                });
+                if (state.undoStack.length > 35) state.undoStack.shift();
+                el.undoBtn.disabled = state.undoStack.length === 0;
+            }
+
+            function undoSelection() {
+                if (!state.undoStack.length) return;
+                const snap = state.undoStack.pop();
+                state.selectedBlocks = snap.selectedBlocks;
+                state.selectedSubItems = snap.selectedSubItems;
+                state.trimmedBlocks = snap.trimmedBlocks;
+                state.manualOutputOverride = null;
+                el.undoBtn.disabled = state.undoStack.length === 0;
+                renderBlocks();
+                updateOutput();
+                saveToStorage();
+                showToast('Selection undone');
+            }
+
+            // Selection State Helpers
+            function getBlockSelectionState(block) {
+                if (state.selectedSubItems.has(block.id)) {
+                    const sub = ensureSubItems(block);
+                    const picked = state.selectedSubItems.get(block.id);
+                    if (!sub || picked.size === 0) return 'none';
+                    if (picked.size >= sub.items.length) return 'all';
+                    return 'partial';
+                }
+                return state.selectedBlocks.has(block.id) ? 'all' : 'none';
+            }
+
+            function getExtractedBlockMarkdown(block) {
+                if (state.trimmedBlocks.has(block.id)) {
+                    return state.trimmedBlocks.get(block.id);
+                }
+                if (state.selectedSubItems.has(block.id)) {
+                    const sub = ensureSubItems(block);
+                    const picked = state.selectedSubItems.get(block.id);
+                    if (!sub || picked.size === 0) return '';
+                    const chosen = sub.items.filter((_, idx) => picked.has(idx));
+                    if (!chosen.length) return '';
+                    if (sub.mode === 'table') {
+                        return sub.headerRaw + '\n' + chosen.map(c => c.raw).join('\n');
+                    }
+                    if (sub.mode === 'sentences') {
+                        return chosen.map(c => c.raw).join(' ');
+                    }
+                    return chosen.map(c => c.raw).join('\n');
+                }
+                if (state.selectedBlocks.has(block.id)) {
+                    return block.raw;
+                }
+                return '';
+            }
+
+            function toggleSingleBlock(block, forceState = null) {
+                const cur = getBlockSelectionState(block);
+                const nextChecked = forceState !== null ? forceState : (cur !== 'all');
+
+                if (nextChecked) {
+                    state.selectedBlocks.add(block.id);
+                    if (state.splitOpen.has(block.id)) {
+                        const sub = ensureSubItems(block);
+                        if (sub) state.selectedSubItems.set(block.id, new Set(sub.items.map((_, i) => i)));
+                    } else {
+                        state.selectedSubItems.delete(block.id);
+                    }
+                } else {
+                    state.selectedBlocks.delete(block.id);
+                    state.selectedSubItems.delete(block.id);
+                    state.trimmedBlocks.delete(block.id);
+                }
+            }
+
+            function toggleSection(headingBlock) {
+                if (!headingBlock || headingBlock.type !== 'heading') return;
+                pushUndo();
+                const [start, end] = headingBlock.sectionRange || [headingBlock.index + 1, headingBlock.index];
+                const indices = [headingBlock.index];
+                for (let i = start; i <= end; i++) indices.push(i);
+
+                const allSelected = indices.every(i => getBlockSelectionState(state.blocks[i]) === 'all');
+                for (const i of indices) {
+                    toggleSingleBlock(state.blocks[i], !allSelected);
+                }
+                state.manualOutputOverride = null;
+                renderOutline();
+                renderBlocks();
+                updateOutput();
+                saveToStorage();
+            }
+
+            // Assemble Extracted Markdown
+            function buildExtractedMarkdown() {
+                const sep = state.separator === 'single' ? '\n'
+                    : state.separator === 'hr' ? '\n\n---\n\n'
+                    : '\n\n';
+
+                const pieces = [];
+                const emittedIds = new Set();
+                const headingStack = [];
+
+                for (const block of state.blocks) {
+                    if (block.type === 'heading') {
+                        while (headingStack.length && headingStack[headingStack.length - 1].depth >= block.depth) {
+                            headingStack.pop();
+                        }
+                    }
+
+                    const md = getExtractedBlockMarkdown(block);
+                    if (md) {
+                        if (state.includeParentHeadings) {
+                            for (const parentHeading of headingStack) {
+                                if (!emittedIds.has(parentHeading.id)) {
+                                    pieces.push(parentHeading.raw);
+                                    emittedIds.add(parentHeading.id);
+                                }
+                            }
+                        }
+                        if (!emittedIds.has(block.id)) {
+                            pieces.push(md);
+                            emittedIds.add(block.id);
+                        }
+                    }
+
+                    if (block.type === 'heading') {
+                        headingStack.push(block);
+                    }
+                }
+
+                return pieces.join(sep);
+            }
+
+            // UI Rendering
+            function updateSourceStats() {
+                const text = state.source || '';
+                const lines = text ? text.split('\n').length : 0;
+                const chars = text.length;
+                el.sourceStats.textContent = `${lines} lines · ${chars.toLocaleString()} chars`;
+            }
+
+            function renderOutline() {
+                const headings = state.blocks.filter(b => b.type === 'heading');
+                if (!headings.length) {
+                    el.outlineList.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);font-size:12.5px;">No headings found in markdown.<br>Paste markdown with <code># Headings</code> to see an outline.</div>`;
+                    return;
+                }
+
+                el.outlineList.innerHTML = '';
+                for (const h of headings) {
+                    const row = document.createElement('div');
+                    row.className = 'outline-item';
+                    row.style.paddingLeft = `${8 + (h.depth - 1) * 12}px`;
+
+                    const [s, e] = h.sectionRange || [h.index + 1, h.index];
+                    const sectionCount = Math.max(0, e - s + 1) + 1;
+                    const secIndices = [h.index];
+                    for (let i = s; i <= e; i++) secIndices.push(i);
+                    const allSelected = secIndices.every(i => getBlockSelectionState(state.blocks[i]) === 'all');
+
+                    const titleWrap = document.createElement('div');
+                    titleWrap.className = 'outline-title';
+                    const cleanTitle = (h.token?.text || h.raw.replace(/^#+\s*/, '')).trim();
+                    titleWrap.innerHTML = `<span class="outline-depth">H${h.depth}</span><span title="${escapeAttr(cleanTitle)}">${escapeHtml(cleanTitle)}</span>`;
+                    titleWrap.onclick = () => {
+                        const card = el.blocksContainer.querySelector(`[data-block-id="${h.id}"]`);
+                        if (card) {
+                            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            card.style.boxShadow = '0 0 0 2px var(--accent)';
+                            setTimeout(() => { card.style.boxShadow = ''; }, 900);
+                        }
+                    };
+
+                    const secBtn = document.createElement('button');
+                    secBtn.className = `btn btn-sm ${allSelected ? 'active' : ''}`;
+                    secBtn.textContent = allSelected ? `✓ ${sectionCount}` : `+ ${sectionCount}`;
+                    secBtn.title = 'Toggle entire section';
+                    secBtn.onclick = (ev) => {
+                        ev.stopPropagation();
+                        toggleSection(h);
+                    };
+
+                    row.appendChild(titleWrap);
+                    row.appendChild(secBtn);
+                    el.outlineList.appendChild(row);
+                }
+            }
+
+            function getVisibleBlocks() {
+                const q = state.searchQuery.trim().toLowerCase();
+                return state.blocks.filter(b => {
+                    if (state.typeFilter !== 'all' && getFilterCategory(b) !== state.typeFilter) return false;
+                    if (q && !b.searchText.includes(q)) return false;
+                    return true;
+                });
+            }
+
+            function renderBlocks() {
+                const container = el.blocksContainer;
+                const prevScroll = container.scrollTop;
+                hideSnipPopover();
+
+                if (!state.blocks.length) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <svg class="icon" style="width:36px;height:36px;color:var(--accent);" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                            <h3>Paste any big Markdown</h3>
+                            <p>MarkProblem splits it into headings, sections, code blocks, lists, and tables so you can check and copy only the exact pieces you need.</p>
+                            <div class="empty-actions">
+                                <button class="btn btn-primary" onclick="document.getElementById('paste-btn').click()">Paste Clipboard</button>
+                                <button class="btn" onclick="document.getElementById('sample-btn').click()">Try Sample Markdown</button>
+                            </div>
+                        </div>
+                    `;
+                    updatePickerCounters();
+                    return;
+                }
+
+                // Determine collapsed child indices (only collapse when not searching/filtering)
+                const hiddenByCollapse = new Set();
+                if (!state.searchQuery.trim() && state.typeFilter === 'all') {
+                    for (const id of state.collapsedSections) {
+                        const b = state.blocks.find(x => x.id === id);
+                        if (b && b.sectionRange) {
+                            for (let i = b.sectionRange[0]; i <= b.sectionRange[1]; i++) {
+                                hiddenByCollapse.add(state.blocks[i].id);
+                            }
+                        }
+                    }
+                }
+
+                const visible = getVisibleBlocks();
+                container.innerHTML = '';
+
+                if (!visible.length) {
+                    container.innerHTML = `<div class="empty-state"><h3>No matching blocks</h3><p>Try clearing your filter or keyword search.</p></div>`;
+                    updatePickerCounters();
+                    return;
+                }
+
+                const frag = document.createDocumentFragment();
+
+                for (const block of visible) {
+                    if (hiddenByCollapse.has(block.id)) continue;
+
+                    const selState = getBlockSelectionState(block);
+                    const isTrimmed = state.trimmedBlocks.has(block.id);
+                    const isSplit = state.splitOpen.has(block.id);
+                    const badge = getBadgeInfo(block);
+
+                    const card = document.createElement('article');
+                    card.className = 'block-card';
+                    card.dataset.blockId = block.id;
+                    card.dataset.blockIndex = block.index;
+                    if (block.type === 'heading') card.classList.add('heading-card');
+                    if (selState === 'all') card.classList.add('selected');
+                    else if (selState === 'partial') card.classList.add('partial');
+                    if (isTrimmed) card.classList.add('trimmed');
+
+                    // Card Header
+                    const head = document.createElement('div');
+                    head.className = 'block-head';
+
+                    const headLeft = document.createElement('div');
+                    headLeft.className = 'block-head-left';
+
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.className = 'block-check';
+                    checkbox.checked = selState === 'all';
+                    checkbox.indeterminate = selState === 'partial';
+                    checkbox.setAttribute('aria-label', `Select ${badge.label}`);
+
+                    const handleToggle = (ev) => {
+                        ev.stopPropagation();
+                        pushUndo();
+                        if (ev.shiftKey && state.lastClickedBlockIndex !== null) {
+                            const start = Math.min(state.lastClickedBlockIndex, block.index);
+                            const end = Math.max(state.lastClickedBlockIndex, block.index);
+                            const targetState = selState !== 'all';
+                            for (let i = start; i <= end; i++) {
+                                if (!hiddenByCollapse.has(state.blocks[i].id)) {
+                                    toggleSingleBlock(state.blocks[i], targetState);
+                                }
+                            }
+                        } else {
+                            toggleSingleBlock(block);
+                        }
+                        state.lastClickedBlockIndex = block.index;
+                        state.manualOutputOverride = null;
+                        renderOutline();
+                        renderBlocks();
+                        updateOutput();
+                        saveToStorage();
+                    };
+
+                    checkbox.onclick = handleToggle;
+                    head.onclick = (ev) => {
+                        if (ev.target.closest('button')) return;
+                        handleToggle(ev);
+                    };
+
+                    const badgeEl = document.createElement('span');
+                    badgeEl.className = `type-badge ${badge.cls}`;
+                    badgeEl.textContent = badge.label;
+
+                    headLeft.appendChild(checkbox);
+                    headLeft.appendChild(badgeEl);
+
+                    if (badge.meta) {
+                        const meta = document.createElement('span');
+                        meta.className = 'meta-tag';
+                        meta.textContent = badge.meta;
+                        headLeft.appendChild(meta);
+                    }
+
+                    if (selState === 'partial') {
+                        const sub = ensureSubItems(block);
+                        const pickedCount = state.selectedSubItems.get(block.id)?.size || 0;
+                        const partTag = document.createElement('span');
+                        partTag.className = 'meta-tag';
+                        partTag.style.color = 'var(--indigo)';
+                        partTag.textContent = `${pickedCount}/${sub.items.length} picked`;
+                        headLeft.appendChild(partTag);
+                    }
+
+                    if (isTrimmed) {
+                        const trimPill = document.createElement('span');
+                        trimPill.className = 'trimmed-pill';
+                        trimPill.textContent = 'Trimmed';
+                        const resetTrim = document.createElement('button');
+                        resetTrim.className = 'btn btn-ghost btn-sm';
+                        resetTrim.style.height = '18px';
+                        resetTrim.style.padding = '0 4px';
+                        resetTrim.textContent = '×';
+                        resetTrim.title = 'Restore full block';
+                        resetTrim.onclick = (e) => {
+                            e.stopPropagation();
+                            pushUndo();
+                            state.trimmedBlocks.delete(block.id);
+                            state.manualOutputOverride = null;
+                            renderBlocks();
+                            updateOutput();
+                            saveToStorage();
+                        };
+                        trimPill.appendChild(resetTrim);
+                        headLeft.appendChild(trimPill);
+                    }
+
+                    const headActions = document.createElement('div');
+                    headActions.className = 'block-head-actions';
+
+                    // Section controls on headings
+                    if (block.type === 'heading' && block.sectionRange) {
+                        const [s, e] = block.sectionRange;
+                        const childCount = Math.max(0, e - s + 1);
+                        if (childCount > 0) {
+                            const secIndices = [block.index];
+                            for (let i = s; i <= e; i++) secIndices.push(i);
+                            const allSecSelected = secIndices.every(i => getBlockSelectionState(state.blocks[i]) === 'all');
+
+                            const secBtn = document.createElement('button');
+                            secBtn.className = `btn btn-sm ${allSecSelected ? 'active' : ''}`;
+                            secBtn.textContent = allSecSelected ? `Section ✓ (${childCount + 1})` : `Select section (${childCount + 1})`;
+                            secBtn.title = 'Select/deselect this heading and all blocks under it';
+                            secBtn.onclick = (ev) => {
+                                ev.stopPropagation();
+                                toggleSection(block);
+                            };
+                            headActions.appendChild(secBtn);
+
+                            const isCollapsed = state.collapsedSections.has(block.id);
+                            const colBtn = document.createElement('button');
+                            colBtn.className = 'btn btn-icon btn-sm';
+                            colBtn.title = isCollapsed ? 'Expand section' : 'Collapse section';
+                            colBtn.innerHTML = isCollapsed
+                                ? '<svg class="icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>'
+                                : '<svg class="icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>';
+                            colBtn.onclick = (ev) => {
+                                ev.stopPropagation();
+                                if (isCollapsed) state.collapsedSections.delete(block.id);
+                                else state.collapsedSections.add(block.id);
+                                renderBlocks();
+                            };
+                            headActions.appendChild(colBtn);
+                        }
+                    }
+
+                    // Split button for Lists, Tables, Multi-line/sentence blocks
+                    if (canSplitBlock(block)) {
+                        const splitBtn = document.createElement('button');
+                        splitBtn.className = `btn btn-sm ${isSplit ? 'active' : ''}`;
+                        splitBtn.textContent = isSplit ? 'Done split' : (block.type === 'table' ? 'Split rows' : block.type === 'list' ? 'Split items' : 'Split lines');
+                        splitBtn.title = 'Pick individual items inside this block';
+                        splitBtn.onclick = (ev) => {
+                            ev.stopPropagation();
+                            if (isSplit) {
+                                state.splitOpen.delete(block.id);
+                            } else {
+                                const sub = ensureSubItems(block);
+                                state.splitOpen.add(block.id);
+                                if (sub && !state.selectedSubItems.has(block.id)) {
+                                    if (state.selectedBlocks.has(block.id)) {
+                                        state.selectedSubItems.set(block.id, new Set(sub.items.map((_, i) => i)));
+                                    } else {
+                                        state.selectedSubItems.set(block.id, new Set());
+                                    }
+                                }
+                            }
+                            renderBlocks();
+                        };
+                        headActions.appendChild(splitBtn);
+                    }
+
+                    // 1-click copy single block
+                    const copyOneBtn = document.createElement('button');
+                    copyOneBtn.className = 'btn btn-icon btn-sm';
+                    copyOneBtn.title = 'Copy just this block';
+                    copyOneBtn.innerHTML = '<svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+                    copyOneBtn.onclick = async (ev) => {
+                        ev.stopPropagation();
+                        const content = getExtractedBlockMarkdown(block) || block.raw;
+                        await copyTextToClipboard(content);
+                        showToast('Block markdown copied');
+                    };
+                    headActions.appendChild(copyOneBtn);
+
+                    head.appendChild(headLeft);
+                    head.appendChild(headActions);
+                    card.appendChild(head);
+
+                    // Card Body
+                    const body = document.createElement('div');
+                    body.className = 'block-body';
+                    body.dataset.blockId = block.id;
+
+                    if (isSplit) {
+                        const sub = ensureSubItems(block);
+                        const pickedSet = state.selectedSubItems.get(block.id) || new Set();
+                        const wrap = document.createElement('div');
+                        wrap.className = 'subitems-wrap';
+
+                        const banner = document.createElement('div');
+                        banner.className = 'subitems-banner';
+                        const bannerLabel = document.createElement('span');
+                        bannerLabel.textContent = sub.mode === 'table'
+                            ? `Table rows (${pickedSet.size}/${sub.items.length} selected — header kept automatically)`
+                            : `Pick individual parts (${pickedSet.size}/${sub.items.length} selected)`;
+                        const bannerBtns = document.createElement('div');
+                        bannerBtns.style.display = 'flex';
+                        bannerBtns.style.gap = '4px';
+
+                        const allSubBtn = document.createElement('button');
+                        allSubBtn.className = 'btn btn-sm';
+                        allSubBtn.textContent = 'All';
+                        allSubBtn.onclick = () => {
+                            pushUndo();
+                            state.selectedSubItems.set(block.id, new Set(sub.items.map((_, i) => i)));
+                            state.selectedBlocks.add(block.id);
+                            state.manualOutputOverride = null;
+                            renderBlocks();
+                            updateOutput();
+                            saveToStorage();
+                        };
+
+                        const noneSubBtn = document.createElement('button');
+                        noneSubBtn.className = 'btn btn-sm';
+                        noneSubBtn.textContent = 'None';
+                        noneSubBtn.onclick = () => {
+                            pushUndo();
+                            state.selectedSubItems.set(block.id, new Set());
+                            state.selectedBlocks.delete(block.id);
+                            state.manualOutputOverride = null;
+                            renderBlocks();
+                            updateOutput();
+                            saveToStorage();
+                        };
+
+                        bannerBtns.appendChild(allSubBtn);
+                        bannerBtns.appendChild(noneSubBtn);
+                        banner.appendChild(bannerLabel);
+                        banner.appendChild(bannerBtns);
+                        wrap.appendChild(banner);
+
+                        if (sub.mode === 'table' && sub.headerCells.length) {
+                            const hdrNote = document.createElement('div');
+                            hdrNote.className = 'mono-stat';
+                            hdrNote.style.padding = '4px 8px';
+                            hdrNote.style.color = 'var(--muted)';
+                            hdrNote.textContent = `Header: ${sub.headerCells.join(' | ')}`;
+                            wrap.appendChild(hdrNote);
+                        }
+
+                        sub.items.forEach((item, subIdx) => {
+                            const isChecked = pickedSet.has(subIdx);
+                            const row = document.createElement('label');
+                            row.className = `subitem-row ${isChecked ? 'checked' : ''}`;
+
+                            const cb = document.createElement('input');
+                            cb.type = 'checkbox';
+                            cb.checked = isChecked;
+                            cb.onchange = () => {
+                                pushUndo();
+                                const curSet = state.selectedSubItems.get(block.id) || new Set();
+                                if (cb.checked) curSet.add(subIdx);
+                                else curSet.delete(subIdx);
+                                state.selectedSubItems.set(block.id, curSet);
+                                if (curSet.size > 0) state.selectedBlocks.add(block.id);
+                                else state.selectedBlocks.delete(block.id);
+                                state.trimmedBlocks.delete(block.id);
+                                state.manualOutputOverride = null;
+                                renderBlocks();
+                                updateOutput();
+                                saveToStorage();
+                            };
+
+                            const content = document.createElement('div');
+                            content.className = `subitem-content ${state.blockMode === 'raw' ? 'raw' : 'md-render'}`;
+                            if (state.blockMode === 'raw') {
+                                content.textContent = item.raw;
+                            } else {
+                                const mdForItem = sub.mode === 'table'
+                                    ? `${sub.headerRaw}\n${item.raw}`
+                                    : item.raw;
+                                content.innerHTML = renderMarkdownStringToHtml(mdForItem);
+                            }
+
+                            row.appendChild(cb);
+                            row.appendChild(content);
+                            wrap.appendChild(row);
+                        });
+
+                        body.appendChild(wrap);
+                    } else if (state.blockMode === 'raw') {
+                        body.classList.add('raw-mode');
+                        body.textContent = isTrimmed ? state.trimmedBlocks.get(block.id) : block.raw;
+                    } else {
+                        body.classList.add('md-render');
+                        const html = isTrimmed
+                            ? renderMarkdownStringToHtml(state.trimmedBlocks.get(block.id))
+                            : renderTokensToHtml([block.token], state.linksMap);
+                        if (html && html.trim()) {
+                            body.innerHTML = html;
+                            highlightCodeInside(body);
+                        } else {
+                            body.innerHTML = `<pre style="margin:0;color:var(--muted);font-size:12px;white-space:pre-wrap;">${escapeHtml(block.raw)}</pre>`;
+                        }
+                    }
+
+                    card.appendChild(body);
+                    frag.appendChild(card);
+                }
+
+                container.appendChild(frag);
+                container.scrollTop = prevScroll;
+                updatePickerCounters();
+            }
+
+            function updatePickerCounters() {
+                let selectedCount = 0;
+                for (const b of state.blocks) {
+                    if (getBlockSelectionState(b) !== 'none') selectedCount++;
+                }
+                el.pickerSummary.textContent = `${selectedCount} / ${state.blocks.length}`;
+                el.mobPickedCount.textContent = String(selectedCount);
+            }
+
+            function updateOutput() {
+                const md = state.manualOutputOverride !== null
+                    ? state.manualOutputOverride
+                    : buildExtractedMarkdown();
+
+                el.resetManualEditBtn.style.display = state.manualOutputOverride !== null ? 'inline-flex' : 'none';
+
+                if (state.outputView === 'markdown') {
+                    el.outputTextarea.style.display = 'block';
+                    el.outputPreview.classList.remove('active');
+                    el.outputTextarea.readOnly = false;
+                    el.outputTextarea.value = md;
+                } else if (state.outputView === 'preview') {
+                    el.outputTextarea.style.display = 'none';
+                    el.outputPreview.classList.add('active');
+                    el.outputPreview.innerHTML = md
+                        ? renderMarkdownStringToHtml(md)
+                        : '<span style="color:var(--muted);">Nothing selected yet.</span>';
+                    highlightCodeInside(el.outputPreview);
+                } else {
+                    el.outputTextarea.style.display = 'block';
+                    el.outputPreview.classList.remove('active');
+                    el.outputTextarea.readOnly = true;
+                    el.outputTextarea.value = md ? htmlToPlainText(renderMarkdownStringToHtml(md)) : '';
+                }
+
+                const lines = md ? md.split('\n').length : 0;
+                const chars = md.length;
+                el.outputStats.textContent = `${lines}L · ${chars.toLocaleString()} chars`;
+                el.mobLinesCount.textContent = `${lines}L`;
+                updatePickerCounters();
+            }
+
+            // Clipboard Utilities
+            async function copyTextToClipboard(text) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                } catch (_) {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    const ok = document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    return ok;
+                }
+            }
+
+            async function copyRichTextToClipboard(markdownText) {
+                const html = renderMarkdownStringToHtml(markdownText);
+                const plain = htmlToPlainText(html);
+                if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+                    try {
+                        await navigator.clipboard.write([
+                            new ClipboardItem({
+                                'text/html': new Blob([html], { type: 'text/html' }),
+                                'text/plain': new Blob([plain], { type: 'text/plain' })
+                            })
+                        ]);
+                        return true;
+                    } catch (_) {}
+                }
+                return copyTextToClipboard(plain);
+            }
+
+            // Floating Highlight-to-Trim Popover inside Blocks
+            function hideSnipPopover() {
+                el.snipPopover.classList.remove('visible');
+                state.activeSnip = null;
+            }
+
+            document.addEventListener('mouseup', () => {
+                setTimeout(() => {
+                    const sel = window.getSelection();
+                    if (!sel || sel.isCollapsed) {
+                        hideSnipPopover();
+                        return;
+                    }
+                    const text = sel.toString().trim();
+                    if (!text) {
+                        hideSnipPopover();
+                        return;
+                    }
+                    const anchorNode = sel.anchorNode;
+                    const element = anchorNode && anchorNode.nodeType === 3 ? anchorNode.parentElement : anchorNode;
+                    const bodyEl = element && element.closest ? element.closest('.block-body[data-block-id]') : null;
+                    if (!bodyEl) {
+                        hideSnipPopover();
+                        return;
+                    }
+
+                    const blockId = bodyEl.dataset.blockId;
+                    const block = state.blocks.find(b => b.id === blockId);
+                    if (!block) return;
+
+                    const range = sel.getRangeAt(0);
+                    const rect = range.getBoundingClientRect();
+                    if (!rect.width && !rect.height) return;
+
+                    let finalSnip = text;
+                    // If user highlighted code inside a rendered <pre><code>, re-wrap in fence if helpful
+                    if (block.type === 'code' && state.blockMode === 'rendered') {
+                        finalSnip = '```' + (block.lang || '') + '\n' + text + '\n```';
+                    }
+
+                    state.activeSnip = { blockId, text: finalSnip };
+                    const left = Math.min(window.innerWidth - 230, Math.max(12, rect.left + rect.width / 2 - 105));
+                    const top = Math.max(12, rect.top - 42);
+                    el.snipPopover.style.left = `${left}px`;
+                    el.snipPopover.style.top = `${top}px`;
+                    el.snipPopover.classList.add('visible');
+                }, 10);
+            });
+
+            el.snipTrimBtn.onclick = () => {
+                if (!state.activeSnip) return;
+                const { blockId, text } = state.activeSnip;
+                pushUndo();
+                state.trimmedBlocks.set(blockId, text);
+                state.selectedBlocks.add(blockId);
+                state.selectedSubItems.delete(blockId);
+                state.splitOpen.delete(blockId);
+                state.manualOutputOverride = null;
+                window.getSelection()?.removeAllRanges();
+                hideSnipPopover();
+                renderBlocks();
+                updateOutput();
+                saveToStorage();
+                showToast('Block trimmed to highlighted selection');
+            };
+
+            el.snipCopyBtn.onclick = async () => {
+                if (!state.activeSnip) return;
+                await copyTextToClipboard(state.activeSnip.text);
+                window.getSelection()?.removeAllRanges();
+                hideSnipPopover();
+                showToast('Highlight copied');
+            };
+
+            // Source Highlight Extraction
+            function updateSourceSelBtn() {
+                const start = el.sourceInput.selectionStart;
+                const end = el.sourceInput.selectionEnd;
+                el.extractSourceSelBtn.disabled = !(end > start);
+            }
+            el.sourceInput.addEventListener('select', updateSourceSelBtn);
+            el.sourceInput.addEventListener('mouseup', updateSourceSelBtn);
+            el.sourceInput.addEventListener('keyup', updateSourceSelBtn);
+
+            el.extractSourceSelBtn.onclick = async () => {
+                const start = el.sourceInput.selectionStart;
+                const end = el.sourceInput.selectionEnd;
+                if (end <= start) return;
+                const slice = el.sourceInput.value.slice(start, end);
+                await copyTextToClipboard(slice);
+                showToast('Highlighted source markdown copied');
+            };
+
+            // Event Wiring
+            let parseTimer = null;
+            el.sourceInput.addEventListener('input', () => {
+                state.source = el.sourceInput.value;
+                updateSourceStats();
+                clearTimeout(parseTimer);
+                parseTimer = setTimeout(() => parseSource(true), 180);
+            });
+
+            el.outputTextarea.addEventListener('input', () => {
+                if (state.outputView === 'markdown') {
+                    state.manualOutputOverride = el.outputTextarea.value;
+                    el.resetManualEditBtn.style.display = 'inline-flex';
+                    const md = state.manualOutputOverride;
+                    el.outputStats.textContent = `${md ? md.split('\n').length : 0}L · ${md.length.toLocaleString()} chars`;
+                }
+            });
+
+            el.resetManualEditBtn.onclick = () => {
+                state.manualOutputOverride = null;
+                updateOutput();
+                showToast('Output re-synced with selected parts');
+            };
+
+            // Source subtabs
+            document.querySelectorAll('[data-source-view]').forEach(btn => {
+                btn.onclick = () => {
+                    document.querySelectorAll('[data-source-view]').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    state.sourceView = btn.dataset.sourceView;
+                    if (state.sourceView === 'raw') {
+                        el.sourceInput.style.display = 'block';
+                        el.outlineList.classList.remove('active');
+                    } else {
+                        el.sourceInput.style.display = 'none';
+                        el.outlineList.classList.add('active');
+                    }
+                };
+            });
+
+            // Collapse Source Pane
+            el.collapseSourceBtn.onclick = () => {
+                const collapsed = el.workbench.classList.toggle('source-collapsed');
+                el.collapseSourceBtn.innerHTML = collapsed
+                    ? '<svg class="icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>'
+                    : '<svg class="icon" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>';
+            };
+
+            // Block View Mode
+            document.querySelectorAll('[data-block-mode]').forEach(btn => {
+                btn.onclick = () => {
+                    document.querySelectorAll('[data-block-mode]').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    state.blockMode = btn.dataset.blockMode;
+                    renderBlocks();
+                };
+            });
+
+            // Output View Mode
+            document.querySelectorAll('[data-output-view]').forEach(btn => {
+                btn.onclick = () => {
+                    document.querySelectorAll('[data-output-view]').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    state.outputView = btn.dataset.outputView;
+                    updateOutput();
+                };
+            });
+
+            // Mobile Tabs
+            document.querySelectorAll('.mobile-tab').forEach(tab => {
+                tab.onclick = () => {
+                    document.querySelectorAll('.mobile-tab').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    const target = tab.dataset.tab;
+                    document.querySelectorAll('.pane').forEach(p => {
+                        p.classList.toggle('mobile-active', p.dataset.pane === target);
+                    });
+                };
+            });
+
+            // Filters & Search
+            el.blockSearch.addEventListener('input', () => {
+                state.searchQuery = el.blockSearch.value;
+                el.searchClearBtn.classList.toggle('visible', state.searchQuery.length > 0);
+                renderBlocks();
+            });
+
+            el.searchClearBtn.onclick = () => {
+                state.searchQuery = '';
+                el.blockSearch.value = '';
+                el.searchClearBtn.classList.remove('visible');
+                renderBlocks();
+            };
+
+            el.typeFilters.querySelectorAll('.pill').forEach(pill => {
+                pill.onclick = () => {
+                    el.typeFilters.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+                    pill.classList.add('active');
+                    state.typeFilter = pill.dataset.type;
+                    renderBlocks();
+                };
+            });
+
+            // Bulk Selection Buttons
+            document.getElementById('select-all-btn').onclick = () => {
+                pushUndo();
+                for (const b of getVisibleBlocks()) {
+                    toggleSingleBlock(b, true);
+                }
+                state.manualOutputOverride = null;
+                renderOutline();
+                renderBlocks();
+                updateOutput();
+                saveToStorage();
+            };
+
+            document.getElementById('select-none-btn').onclick = () => {
+                pushUndo();
+                state.selectedBlocks.clear();
+                state.selectedSubItems.clear();
+                state.trimmedBlocks.clear();
+                state.manualOutputOverride = null;
+                renderOutline();
+                renderBlocks();
+                updateOutput();
+                saveToStorage();
+            };
+
+            document.getElementById('invert-btn').onclick = () => {
+                pushUndo();
+                for (const b of getVisibleBlocks()) {
+                    const cur = getBlockSelectionState(b);
+                    toggleSingleBlock(b, cur === 'none');
+                }
+                state.manualOutputOverride = null;
+                renderOutline();
+                renderBlocks();
+                updateOutput();
+                saveToStorage();
+            };
+
+            document.getElementById('quick-code-btn').onclick = () => {
+                pushUndo();
+                state.selectedBlocks.clear();
+                state.selectedSubItems.clear();
+                state.trimmedBlocks.clear();
+                let count = 0;
+                for (const b of state.blocks) {
+                    if (b.type === 'code') {
+                        toggleSingleBlock(b, true);
+                        count++;
+                    }
+                }
+                state.manualOutputOverride = null;
+                renderOutline();
+                renderBlocks();
+                updateOutput();
+                saveToStorage();
+                showToast(count ? `Selected ${count} code block${count > 1 ? 's' : ''}` : 'No code blocks found');
+            };
+
+            document.getElementById('quick-headings-btn').onclick = () => {
+                pushUndo();
+                state.selectedBlocks.clear();
+                state.selectedSubItems.clear();
+                state.trimmedBlocks.clear();
+                let count = 0;
+                for (const b of state.blocks) {
+                    if (b.type === 'heading') {
+                        toggleSingleBlock(b, true);
+                        count++;
+                    }
+                }
+                state.manualOutputOverride = null;
+                renderOutline();
+                renderBlocks();
+                updateOutput();
+                saveToStorage();
+                showToast(count ? `Selected ${count} heading${count > 1 ? 's' : ''}` : 'No headings found');
+            };
+
+            el.undoBtn.onclick = undoSelection;
+
+            // Output Options
+            el.optParentHeadings.onchange = () => {
+                state.includeParentHeadings = el.optParentHeadings.checked;
+                state.manualOutputOverride = null;
+                updateOutput();
+                saveToStorage();
+            };
+
+            el.optSeparator.onchange = () => {
+                state.separator = el.optSeparator.value;
+                state.manualOutputOverride = null;
+                updateOutput();
+                saveToStorage();
+            };
+
+            // Export Actions
+            document.getElementById('copy-md-btn').onclick = async () => {
+                const md = state.manualOutputOverride !== null ? state.manualOutputOverride : buildExtractedMarkdown();
+                if (!md) return showToast('Select some parts first');
+                await copyTextToClipboard(md);
+                showToast('Extracted markdown copied!');
+            };
+
+            document.getElementById('copy-plain-btn').onclick = async () => {
+                const md = state.manualOutputOverride !== null ? state.manualOutputOverride : buildExtractedMarkdown();
+                if (!md) return showToast('Select some parts first');
+                const plain = htmlToPlainText(renderMarkdownStringToHtml(md));
+                await copyTextToClipboard(plain);
+                showToast('Plain text copied!');
+            };
+
+            document.getElementById('copy-rich-btn').onclick = async () => {
+                const md = state.manualOutputOverride !== null ? state.manualOutputOverride : buildExtractedMarkdown();
+                if (!md) return showToast('Select some parts first');
+                await copyRichTextToClipboard(md);
+                showToast('Rich text copied!');
+            };
+
+            document.getElementById('download-btn').onclick = () => {
+                const md = state.manualOutputOverride !== null ? state.manualOutputOverride : buildExtractedMarkdown();
+                if (!md) return showToast('Select some parts first');
+                const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'extracted-markdown.md';
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                showToast('Downloaded extracted-markdown.md');
+            };
+
+            // Topbar Paste / Upload / Clear / Sample
+            document.getElementById('paste-btn').onclick = async () => {
+                try {
+                    const text = await navigator.clipboard.readText();
+                    if (!text) return showToast('Clipboard is empty');
+                    state.source = text;
+                    el.sourceInput.value = text;
+                    parseSource(false);
+                    showToast(`Loaded ${state.blocks.length} markdown blocks`);
+                } catch (_) {
+                    el.sourceInput.focus();
+                    showToast('Press Ctrl+V in Source box to paste');
+                }
+            };
+
+            document.getElementById('upload-btn').onclick = () => el.fileInput.click();
+            el.fileInput.onchange = async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const text = await file.text();
+                state.source = text;
+                el.sourceInput.value = text;
+                parseSource(false);
+                showToast(`Loaded ${file.name}`);
+                el.fileInput.value = '';
+            };
+
+            document.getElementById('clear-btn').onclick = () => {
+                state.source = '';
+                el.sourceInput.value = '';
+                state.undoStack = [];
+                el.undoBtn.disabled = true;
+                parseSource(false);
+                showToast('Cleared');
+            };
+
+            const SAMPLE_MARKDOWN = `# API Migration Guide (v3.0)
+
+Welcome! This guide covers upgrading from v2 to v3. Feel free to skip sections you don't need.
+
+## Authentication Changes
+
+All API requests now require a short-lived Bearer token instead of static API keys.
+
+\`\`\`bash
+curl -X POST https://api.example.com/v3/auth/token \\
+  -H "Content-Type: application/json" \\
+  -d '{"clientId": "YOUR_ID", "secret": "YOUR_SECRET"}'
+\`\`\`
+
+> **Note:** Legacy API keys will stop working on December 31st. Rotate your credentials in the dashboard before deploying.
+
+## Migration Checklist
+
+- Update SDK to version \`3.2.0\` or higher
+- Replace \`X-API-Key\` header with \`Authorization: Bearer <token>\`
+- Handle HTTP \`429 Too Many Requests\` with exponential backoff
+- Remove deprecated \`/v2/users/bulk\` calls
+- Enable webhook signature verification
+
+## Endpoint Mapping Table
+
+| Old v2 Endpoint | New v3 Endpoint | Breaking? | Notes |
+| --- | --- | --- | --- |
+| \`GET /v2/user\` | \`GET /v3/me\` | Yes | Returns nested profile object |
+| \`POST /v2/items\` | \`POST /v3/items\` | No | Backward compatible payload |
+| \`DELETE /v2/session\` | \`POST /v3/auth/revoke\` | Yes | Requires refresh token |
+
+## Rate Limit Formula
+
+Tokens refill continuously according to:
+
+$$
+R(t) = \\min\\left(B,\\ R_0 + r \\cdot (t - t_0)\\right)
+$$
+
+\`\`\`javascript
+// Retry helper with jitter
+export async function fetchWithRetry(url, options, maxTries = 3) {
+  for (let attempt = 0; attempt < maxTries; attempt++) {
+    const res = await fetch(url, options);
+    if (res.status !== 429) return res;
+    await new Promise(r => setTimeout(r, 300 * Math.pow(2, attempt)));
+  }
+  throw new Error('Rate limit exceeded');
+}
+\`\`\``;
+
+            document.getElementById('sample-btn').onclick = () => {
+                state.source = SAMPLE_MARKDOWN;
+                el.sourceInput.value = SAMPLE_MARKDOWN;
+                parseSource(false);
+                showToast('Sample markdown loaded');
+            };
+
+            // Drag and drop .md files
+            let dragCounter = 0;
+            window.addEventListener('dragenter', (e) => {
+                if (e.dataTransfer?.types?.includes('Files')) {
+                    dragCounter++;
+                    el.dropOverlay.classList.add('visible');
+                }
+            });
+            window.addEventListener('dragleave', () => {
+                dragCounter = Math.max(0, dragCounter - 1);
+                if (!dragCounter) el.dropOverlay.classList.remove('visible');
+            });
+            window.addEventListener('dragover', (e) => e.preventDefault());
+            window.addEventListener('drop', async (e) => {
+                e.preventDefault();
+                dragCounter = 0;
+                el.dropOverlay.classList.remove('visible');
+                const file = e.dataTransfer?.files?.[0];
+                if (!file) return;
+                const text = await file.text();
+                state.source = text;
+                el.sourceInput.value = text;
+                parseSource(false);
+                showToast(`Loaded ${file.name}`);
+            });
+
+            // Keyboard Shortcuts
+            window.addEventListener('keydown', (e) => {
+                const activeTag = document.activeElement?.tagName;
+                const inInput = activeTag === 'TEXTAREA' || activeTag === 'INPUT';
+
+                if (e.key === '/' && !inInput) {
+                    e.preventDefault();
+                    el.blockSearch.focus();
+                } else if (e.key === 'Escape') {
+                    hideSnipPopover();
+                    if (document.activeElement === el.blockSearch && el.blockSearch.value) {
+                        el.searchClearBtn.click();
+                    }
+                } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inInput) {
+                    e.preventDefault();
+                    undoSelection();
+                } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
+                    e.preventDefault();
+                    document.getElementById('copy-md-btn').click();
+                } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'v') {
+                    e.preventDefault();
+                    document.getElementById('paste-btn').click();
+                }
+            });
+
+            // Theme Switching
+            const themes = ['dark', 'light', 'black'];
+            let themeIdx = 0;
+            function applyTheme(name) {
+                document.body.classList.remove('theme-light', 'theme-black');
+                if (name === 'light') {
+                    document.body.classList.add('theme-light');
+                    el.themeMeta.setAttribute('content', '#f8fafc');
+                    el.hljsTheme.href = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css';
+                } else if (name === 'black') {
+                    document.body.classList.add('theme-black');
+                    el.themeMeta.setAttribute('content', '#000000');
+                    el.hljsTheme.href = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css';
+                } else {
+                    el.themeMeta.setAttribute('content', '#0b0f17');
+                    el.hljsTheme.href = 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css';
+                }
+                localStorage.setItem(THEME_KEY, name);
+            }
+
+            document.getElementById('theme-btn').onclick = () => {
+                themeIdx = (themeIdx + 1) % themes.length;
+                applyTheme(themes[themeIdx]);
+                showToast(`Theme: ${themes[themeIdx]}`);
+            };
+
+            // Persistence
+            function saveToStorage() {
+                try {
+                    const payload = {
+                        source: state.source,
+                        includeParentHeadings: state.includeParentHeadings,
+                        separator: state.separator,
+                        selectedBlocks: [...state.selectedBlocks],
+                        splitOpen: [...state.splitOpen],
+                        selectedSubItems: [...state.selectedSubItems.entries()].map(([k, v]) => [k, [...v]]),
+                        trimmedBlocks: [...state.trimmedBlocks.entries()]
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+                } catch (_) {}
+            }
+
+            function loadFromStorage() {
+                const savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
+                themeIdx = Math.max(0, themes.indexOf(savedTheme));
+                applyTheme(themes[themeIdx]);
+
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) {
+                        parseSource(false);
+                        return;
+                    }
+                    const data = JSON.parse(raw);
+                    state.source = data.source || '';
+                    el.sourceInput.value = state.source;
+                    state.includeParentHeadings = !!data.includeParentHeadings;
+                    el.optParentHeadings.checked = state.includeParentHeadings;
+                    state.separator = data.separator || 'blank';
+                    el.optSeparator.value = state.separator;
+
+                    parseSource(false);
+
+                    state.selectedBlocks = new Set(data.selectedBlocks || []);
+                    state.splitOpen = new Set(data.splitOpen || []);
+                    state.selectedSubItems = new Map((data.selectedSubItems || []).map(([k, v]) => [k, new Set(v)]));
+                    state.trimmedBlocks = new Map(data.trimmedBlocks || []);
+
+                    renderOutline();
+                    renderBlocks();
+                    updateOutput();
+                } catch (_) {
+                    parseSource(false);
+                }
+            }
+
+            loadFromStorage();
+        })();
+    </script>
+</body>
+</html>
