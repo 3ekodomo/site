@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" id="theme-color-meta" content="#0b0f17">
     <title>GitHub Notes Explorer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -97,13 +98,21 @@
 
         * { box-sizing: border-box; }
 
+        html, body {
+            background-color: var(--bg-color);
+            margin: 0; padding: 0;
+        }
+        html {
+            height: 100%;
+            overflow: hidden;
+        }
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             background-color: var(--bg-color);
             background-image: radial-gradient(ellipse 75% 45% at 50% -15%, rgba(244, 63, 94, 0.08), transparent);
             color: var(--text-color);
-            margin: 0; padding: 0; display: flex; flex-direction: column;
-            height: 100vh; overflow: hidden;
+            display: flex; flex-direction: column;
+            height: 100vh; height: 100dvh; overflow: hidden;
             -webkit-font-smoothing: antialiased;
         }
         body.theme-light {
@@ -118,9 +127,6 @@
             border-bottom: 1px solid var(--border-color);
             transition: transform 0.25s ease, opacity 0.25s ease;
             position: relative; z-index: 100; flex-shrink: 0; gap: 8px; min-height: 58px;
-        }
-        @media (max-width: 768px) {
-            .navbar-hidden { transform: translateY(-100%); opacity: 0; pointer-events: none; position: absolute; width: 100%; }
         }
         .navbar button {
             background: var(--surface-elevated); border: 1px solid var(--border-color); color: var(--text-color);
@@ -154,7 +160,7 @@
         .breadcrumb .current-file { color: var(--muted-text); cursor: default; font-weight: 400; background: transparent; }
         .breadcrumb .current-file:hover { color: var(--muted-text); background: transparent; }
 
-        .view { display: none; padding: 20px; flex-grow: 1; overflow-y: auto; max-width: 1180px; width: 100%; margin: 0 auto; }
+        .view { display: none; padding: 20px; flex-grow: 1; min-height: 0; overflow-y: auto; max-width: 1180px; width: 100%; margin: 0 auto; }
         .view.full-bleed { max-width: 100%; }
         .active-view { display: flex; flex-direction: column; }
 
@@ -496,12 +502,74 @@
             animation: slideDown 0.18s ease-out;
         }
 
+        .ime-paste-pad {
+            display: none; align-items: center; gap: 8px;
+            padding: 7px 12px; margin-bottom: 8px; flex-shrink: 0;
+            background: var(--panel-bg); border: 1px dashed var(--border-strong); border-radius: 10px;
+            color: var(--text-color); font-size: 12.5px; min-height: 34px; outline: none;
+            overflow: hidden; white-space: nowrap; cursor: text;
+        }
+        .ime-paste-pad:focus {
+            border-color: var(--accent); border-style: solid; box-shadow: 0 0 0 2px var(--accent-soft);
+        }
+        .ime-paste-pad:empty::before {
+            content: attr(data-placeholder); color: var(--muted-text); pointer-events: none;
+        }
+        .modal-paste-box {
+            min-height: 84px; padding: 14px; border-radius: 12px;
+            background: var(--bg-color); border: 2px dashed var(--border-strong);
+            color: var(--text-color); font-size: 13.5px; outline: none;
+            display: flex; align-items: center; justify-content: center; text-align: center;
+            cursor: text;
+        }
+        .modal-paste-box:focus {
+            border-color: var(--accent); border-style: solid; box-shadow: 0 0 0 3px var(--accent-soft);
+        }
+        .modal-paste-box:empty::before {
+            content: attr(data-placeholder); color: var(--muted-text); pointer-events: none;
+        }
+        @media (pointer: coarse), (max-width: 900px) {
+            .ime-paste-pad { display: flex; }
+        }
+
         @media (max-width: 768px) {
-            .navbar { padding: 8px 12px; }
-            .sub-header { padding: 7px 12px; }
-            .view { padding: 12px; }
+            .navbar { padding: 6px 12px; min-height: 46px; gap: 6px; }
+            .navbar button { width: 32px; height: 32px; border-radius: 8px; }
+            .navbar h2 { font-size: 15px; }
+            .sub-header { padding: 5px 12px; font-size: 12px; }
+            .view { padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)) 10px; }
             .settings-form { padding: 16px; }
-            #viewer-container { padding: 18px 16px; }
+            .note-toolbar {
+                padding: 5px 7px; margin-bottom: 8px; gap: 6px; border-radius: 11px;
+                flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+            }
+            .note-toolbar::-webkit-scrollbar { display: none; }
+            .note-toolbar-group { flex-wrap: nowrap; gap: 5px; flex-shrink: 0; }
+            .segmented-group { padding: 2px; gap: 2px; }
+            .segmented-group .btn-secondary { padding: 5px 9px; font-size: 12px; }
+            .note-toolbar .btn-secondary.btn-icon {
+                padding: 0; width: 32px; height: 32px; justify-content: center; border-radius: 8px;
+            }
+            .note-toolbar .btn-secondary.btn-icon span { display: none; }
+            .note-toolbar .btn-primary.btn-icon {
+                padding: 0 10px; height: 32px; font-size: 12px; border-radius: 8px;
+            }
+            #editor-container .search-bar { margin-bottom: 6px; padding: 8px 10px; font-size: 12.5px; }
+            .format-bar {
+                flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+                padding: 4px 6px; margin-bottom: 6px; gap: 2px; border-radius: 10px;
+            }
+            .format-bar::-webkit-scrollbar { display: none; }
+            .format-btn { padding: 4px 7px; flex-shrink: 0; }
+            .editor-status-bar { padding: 5px 10px; font-size: 10.5px; margin-top: 6px; }
+            .editor-status-bar span:last-child { display: none; }
+            #viewer-container {
+                padding: 16px 14px calc(38px + env(safe-area-inset-bottom, 0px)) 14px;
+            }
+            textarea#markdown-editor {
+                padding: 14px 14px calc(20px + env(safe-area-inset-bottom, 0px)) 14px;
+                font-size: 14px;
+            }
             .browser-controls { flex-direction: column; align-items: stretch; }
             .hide-mobile { display: none !important; }
             #toc-sidebar { position: absolute; right: 0; top: 0; height: 100%; z-index: 60; box-shadow: var(--shadow-lg); }
@@ -524,6 +592,19 @@
             <div class="modal-actions">
                 <button class="btn-cancel" onclick="closeImgbbModal()">Cancel</button>
                 <button class="btn-primary" id="imgbb-confirm-btn" onclick="executeImgbbUpload()">Upload</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Paste Image Fallback Modal (for Android keyboard / clipboard permission) -->
+    <div id="paste-image-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h3 style="margin: 0; font-size: 16px;">Paste or Choose Image</h3>
+            <p id="paste-modal-hint" style="color: var(--muted-text); font-size: 13px;"></p>
+            <div id="modal-paste-box" class="modal-paste-box" contenteditable="true" data-placeholder="Tap here &amp; paste image from keyboard clipboard..."></div>
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" onclick="closePasteImageModal()">Cancel</button>
+                <button type="button" class="btn-primary" onclick="closePasteImageModal(); document.getElementById('mobile-img-input').click();">Choose Image File</button>
             </div>
         </div>
     </div>
@@ -747,6 +828,7 @@
                         <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                     </button>
                 </div>
+                <div id="ime-paste-pad" class="ime-paste-pad" contenteditable="true" data-placeholder="Tap here to paste image from Android keyboard clipboard..."></div>
                 <div id="find-replace-bar" class="find-replace-bar" style="display: none;">
                     <div class="find-row">
                         <input type="text" id="find-input" placeholder="Find in note..." oninput="updateFindMatches()" onkeydown="handleFindKeydown(event)">
@@ -1286,29 +1368,6 @@
         }
 
         window.onload = async () => {
-            // Passive, rAF-throttled scroll listener (only hides navbar on mobile)
-            let lastScrollTop = 0;
-            let ticking = false;
-            const navbar = document.querySelector('.navbar');
-            document.querySelectorAll('.view').forEach(container => {
-                container.addEventListener('scroll', function() {
-                    if (window.innerWidth > 768) return;
-                    const scrollTop = this.scrollTop;
-                    if (!ticking) {
-                        window.requestAnimationFrame(() => {
-                            if (scrollTop > lastScrollTop && scrollTop > 60) {
-                                navbar.classList.add('navbar-hidden');
-                            } else {
-                                navbar.classList.remove('navbar-hidden');
-                            }
-                            lastScrollTop = scrollTop <= 0 ? 0 : scrollTop;
-                            ticking = false;
-                        });
-                        ticking = true;
-                    }
-                }, { passive: true });
-            });
-
             setupEditorEnhancements();
             setupGlobalShortcuts();
 
@@ -1388,6 +1447,19 @@
             document.body.classList.remove('theme-dark', 'theme-light', 'theme-black', 'theme-amoled');
             document.body.classList.add(themeVal);
             document.body.style.fontSize = document.getElementById('text-size-select').value;
+
+            const themeColors = {
+                'theme-dark': '#0b0f17',
+                'theme-light': '#f8fafc',
+                'theme-black': '#000000',
+                'theme-amoled': '#000000'
+            };
+            const bgHex = themeColors[themeVal] || '#0b0f17';
+            const isLight = themeVal === 'theme-light';
+            document.documentElement.style.backgroundColor = bgHex;
+            document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';
+            const metaTheme = document.getElementById('theme-color-meta');
+            if (metaTheme) metaTheme.setAttribute('content', bgHex);
         }
 
         function updateUrl(isFile = false, shouldPush = true) {
@@ -2498,8 +2570,95 @@
             }
         }
 
+        let lastEditorSelection = { start: 0, end: 0 };
+
+        function saveLastEditorSelection() {
+            const editor = document.getElementById('markdown-editor');
+            if (!editor) return;
+            lastEditorSelection = {
+                start: editor.selectionStart || 0,
+                end: editor.selectionEnd || 0
+            };
+        }
+
+        function insertImageUrlAtSelection(imageUrl, targetSelection = null) {
+            const editor = document.getElementById('markdown-editor');
+            if (noteMode === 'view') setNoteMode('edit');
+            const sel = targetSelection || { start: editor.selectionStart || 0, end: editor.selectionEnd || 0 };
+            const md = `![image](${imageUrl})`;
+            replaceEditorRange(editor, sel.start, sel.end, md, sel.start + md.length, sel.start + md.length);
+            setDirty(true);
+            updateEditorStats();
+            if (noteMode === 'split') renderMarkdownPreview();
+            showToast('Image link inserted!');
+        }
+
+        async function dataUrlToBlob(dataUrl) {
+            const res = await fetch(dataUrl);
+            return await res.blob();
+        }
+
+        function extractImageFromHtmlSync(html) {
+            if (!html) return null;
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const img = doc.querySelector('img');
+            if (!img) return null;
+            const src = (img.getAttribute('src') || '').trim();
+            if (!src) return null;
+            if (src.startsWith('data:image/') || src.startsWith('blob:') || /^https?:\/\//i.test(src)) {
+                return { htmlSrc: src };
+            }
+            return null;
+        }
+
+        async function resolveExtractedImage(extracted) {
+            if (!extracted) return null;
+            if (extracted.blob) return { blob: extracted.blob };
+            const src = extracted.htmlSrc;
+            if (!src) return null;
+            if (src.startsWith('data:image/')) {
+                return { blob: await dataUrlToBlob(src) };
+            }
+            if (src.startsWith('blob:')) {
+                try {
+                    const res = await fetch(src);
+                    if (res.ok) return { blob: await res.blob() };
+                } catch (_) {}
+                return null;
+            }
+            if (/^https?:\/\//i.test(src)) {
+                return { url: src };
+            }
+            return null;
+        }
+
+        function extractImageFromDataTransferSync(dt) {
+            if (!dt) return null;
+            if (dt.files && dt.files.length > 0) {
+                for (const file of dt.files) {
+                    if (file.type.startsWith('image/')) return { blob: file };
+                }
+            }
+            if (dt.items && dt.items.length > 0) {
+                for (const item of dt.items) {
+                    if (item.type && item.type.startsWith('image/')) {
+                        const file = item.getAsFile();
+                        if (file) return { blob: file };
+                    }
+                }
+            }
+            if (typeof dt.getData === 'function') {
+                const html = dt.getData('text/html');
+                if (html) {
+                    const fromHtml = extractImageFromHtmlSync(html);
+                    if (fromHtml) return fromHtml;
+                }
+            }
+            return null;
+        }
+
         // Reusable Direct Image Upload Helper (Desktop Ctrl+V, Mobile Paste Button, Gboard IME & File Picker)
-        async function handleDirectImageUpload(fileOrBlob) {
+        async function handleDirectImageUpload(fileOrBlob, targetSelection = null) {
             const editor = document.getElementById('markdown-editor');
             const configErr = validateImageUploadConfig();
             if (configErr) {
@@ -2509,9 +2668,10 @@
 
             if (noteMode === 'view') setNoteMode('edit');
 
+            const sel = targetSelection || { start: editor.selectionStart || 0, end: editor.selectionEnd || 0 };
             const fileName = generateScreenshotFilename();
             const placeholder = `![Uploading ${fileName}...]()`;
-            insertAtCursor(editor, placeholder);
+            replaceEditorRange(editor, sel.start, sel.end, placeholder, sel.start + placeholder.length, sel.start + placeholder.length);
 
             try {
                 const base64 = await blobToBase64(fileOrBlob);
@@ -2537,9 +2697,31 @@
             }
         }
 
-        // Mobile & Desktop Clipboard Read + Native File Picker Fallback
+        function openPasteImageModal(hintText = '') {
+            const modal = document.getElementById('paste-image-modal');
+            const hintEl = document.getElementById('paste-modal-hint');
+            const box = document.getElementById('modal-paste-box');
+            if (!modal || !box) {
+                document.getElementById('mobile-img-input').click();
+                return;
+            }
+            if (hintEl) hintEl.innerText = hintText || 'Tap the box below and paste your copied image, or choose a file.';
+            box.innerHTML = '';
+            modal.style.display = 'flex';
+            setTimeout(() => box.focus(), 30);
+        }
+
+        function closePasteImageModal() {
+            const modal = document.getElementById('paste-image-modal');
+            const box = document.getElementById('modal-paste-box');
+            if (box) box.innerHTML = '';
+            if (modal) modal.style.display = 'none';
+        }
+
+        // Mobile & Desktop Clipboard Read + Keyboard Paste Fallback
         async function pasteOrPickImage() {
-            if (noteMode === 'view') setNoteMode('edit');
+            saveLastEditorSelection();
+            let hint = 'Tap the box below and paste your image from the keyboard clipboard, or choose a file.';
 
             if (navigator.clipboard && navigator.clipboard.read) {
                 try {
@@ -2548,16 +2730,28 @@
                         const imageType = item.types.find(type => type.startsWith('image/'));
                         if (imageType) {
                             const blob = await item.getType(imageType);
-                            await handleDirectImageUpload(blob);
+                            await handleDirectImageUpload(blob, lastEditorSelection);
                             return;
                         }
+                        if (item.types.includes('text/html')) {
+                            const htmlBlob = await item.getType('text/html');
+                            const htmlText = await htmlBlob.text();
+                            const extracted = await resolveExtractedImage(extractImageFromHtmlSync(htmlText));
+                            if (extracted) {
+                                if (extracted.blob) await handleDirectImageUpload(extracted.blob, lastEditorSelection);
+                                else if (extracted.url) insertImageUrlAtSelection(extracted.url, lastEditorSelection);
+                                return;
+                            }
+                        }
                     }
+                    hint = 'Browser Clipboard API found no image item. On Android, tap the box below and paste directly from your keyboard clipboard, or choose a file.';
                 } catch (err) {
-                    console.warn("Direct clipboard read unavailable or denied, falling back to file picker:", err);
+                    console.warn("Direct clipboard read unavailable or denied:", err);
+                    hint = 'Clipboard permission was blocked or unavailable. Tap the box below to paste from your keyboard clipboard, or choose a file.';
                 }
             }
 
-            document.getElementById('mobile-img-input').click();
+            openPasteImageModal(hint);
         }
 
         let caretMirrorEl = null;
@@ -3486,11 +3680,13 @@
 
             const handleCursorMove = () => {
                 lastCursorActivityAt = Date.now();
+                saveLastEditorSelection();
                 updateEditorStats();
                 if (noteMode === 'split' && syncScrollEnabled) {
                     requestAnimationFrame(() => syncPreviewToEditorCursor());
                 }
             };
+            editor.addEventListener('blur', saveLastEditorSelection);
             editor.addEventListener('mouseup', handleCursorMove);
             editor.addEventListener('keyup', (e) => {
                 if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
@@ -3618,42 +3814,122 @@
             // 1. Standard Paste (Desktop Ctrl+V & supported mobile browsers)
             editor.addEventListener('paste', async (e) => {
                 const clipboardData = e.clipboardData || e.originalEvent?.clipboardData;
-                if (!clipboardData) return;
-
-                if (clipboardData.files && clipboardData.files.length > 0) {
-                    for (const file of clipboardData.files) {
-                        if (file.type.startsWith('image/')) {
-                            e.preventDefault();
-                            await handleDirectImageUpload(file);
-                            return;
-                        }
-                    }
-                }
-
-                if (clipboardData.items) {
-                    for (const item of clipboardData.items) {
-                        if (item.type.startsWith('image/')) {
-                            e.preventDefault();
-                            const file = item.getAsFile();
-                            if (file) await handleDirectImageUpload(file);
-                            return;
-                        }
-                    }
+                const syncMatch = extractImageFromDataTransferSync(clipboardData);
+                if (syncMatch) {
+                    e.preventDefault();
+                    const resolved = await resolveExtractedImage(syncMatch);
+                    if (resolved?.blob) await handleDirectImageUpload(resolved.blob);
+                    else if (resolved?.url) insertImageUrlAtSelection(resolved.url);
                 }
             });
 
             // 2. Catch Android IME / Gboard clipboard chip insertions
             editor.addEventListener('beforeinput', async (e) => {
-                if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-                    for (const file of e.dataTransfer.files) {
-                        if (file.type.startsWith('image/')) {
-                            e.preventDefault();
-                            await handleDirectImageUpload(file);
-                            return;
-                        }
+                if (e.dataTransfer) {
+                    const syncMatch = extractImageFromDataTransferSync(e.dataTransfer);
+                    if (syncMatch) {
+                        e.preventDefault();
+                        const resolved = await resolveExtractedImage(syncMatch);
+                        if (resolved?.blob) await handleDirectImageUpload(resolved.blob);
+                        else if (resolved?.url) insertImageUrlAtSelection(resolved.url);
                     }
                 }
             });
+
+            // 3. Dedicated contenteditable targets so Android Gboard/Samsung Keyboard enables image paste
+            function wireRichPasteTarget(targetEl, isModal) {
+                if (!targetEl) return;
+                let handling = false;
+
+                const processInsertedNodes = async () => {
+                    if (handling) return;
+                    const img = targetEl.querySelector('img');
+                    if (img) {
+                        handling = true;
+                        const src = (img.getAttribute('src') || '').trim();
+                        targetEl.innerHTML = '';
+                        if (isModal) closePasteImageModal();
+                        try {
+                            if (src.startsWith('data:image/')) {
+                                await handleDirectImageUpload(await dataUrlToBlob(src), lastEditorSelection);
+                            } else if (src.startsWith('blob:')) {
+                                const res = await fetch(src);
+                                if (res.ok) await handleDirectImageUpload(await res.blob(), lastEditorSelection);
+                            } else if (/^https?:\/\//i.test(src)) {
+                                insertImageUrlAtSelection(src, lastEditorSelection);
+                            }
+                        } catch (err) {
+                            showToast('Could not read pasted image: ' + err.message);
+                        } finally {
+                            handling = false;
+                        }
+                        return;
+                    }
+
+                    const plain = (targetEl.innerText || '').trim();
+                    if (plain) {
+                        targetEl.innerHTML = '';
+                        if (/^https?:\/\/\S+\.(png|jpe?g|gif|webp|svg)(\?\S*)?$/i.test(plain)) {
+                            if (isModal) closePasteImageModal();
+                            insertImageUrlAtSelection(plain, lastEditorSelection);
+                        } else if (!isModal) {
+                            replaceEditorRange(editor, lastEditorSelection.start, lastEditorSelection.end, plain, lastEditorSelection.start + plain.length, lastEditorSelection.start + plain.length);
+                            saveLastEditorSelection();
+                            setDirty(true);
+                            updateEditorStats();
+                            if (noteMode === 'split') renderMarkdownPreview();
+                        }
+                    }
+                };
+
+                targetEl.addEventListener('paste', async (e) => {
+                    const dt = e.clipboardData || e.originalEvent?.clipboardData;
+                    const syncMatch = extractImageFromDataTransferSync(dt);
+                    if (syncMatch) {
+                        e.preventDefault();
+                        handling = true;
+                        targetEl.innerHTML = '';
+                        if (isModal) closePasteImageModal();
+                        try {
+                            const resolved = await resolveExtractedImage(syncMatch);
+                            if (resolved?.blob) await handleDirectImageUpload(resolved.blob, lastEditorSelection);
+                            else if (resolved?.url) insertImageUrlAtSelection(resolved.url, lastEditorSelection);
+                        } finally {
+                            handling = false;
+                        }
+                        return;
+                    }
+                    setTimeout(processInsertedNodes, 20);
+                });
+
+                targetEl.addEventListener('beforeinput', async (e) => {
+                    if (e.dataTransfer) {
+                        const syncMatch = extractImageFromDataTransferSync(e.dataTransfer);
+                        if (syncMatch) {
+                            e.preventDefault();
+                            handling = true;
+                            targetEl.innerHTML = '';
+                            if (isModal) closePasteImageModal();
+                            try {
+                                const resolved = await resolveExtractedImage(syncMatch);
+                                if (resolved?.blob) await handleDirectImageUpload(resolved.blob, lastEditorSelection);
+                                else if (resolved?.url) insertImageUrlAtSelection(resolved.url, lastEditorSelection);
+                            } finally {
+                                handling = false;
+                            }
+                        }
+                    }
+                });
+
+                targetEl.addEventListener('input', () => setTimeout(processInsertedNodes, 10));
+                const observer = new MutationObserver(() => {
+                    if (targetEl.querySelector('img')) processInsertedNodes();
+                });
+                observer.observe(targetEl, { childList: true, subtree: true });
+            }
+
+            wireRichPasteTarget(document.getElementById('ime-paste-pad'), false);
+            wireRichPasteTarget(document.getElementById('modal-paste-box'), true);
         }
 
         function blobToBase64(blob) {
