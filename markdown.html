@@ -596,13 +596,17 @@
                     <button type="button" class="btn-secondary" style="padding: 4px 9px; font-size: 12px;" onclick="toggleAllImgbbCheckboxes(false)">None</button>
                 </div>
             </div>
-            <div id="imgbb-loading" style="text-align: center; padding: 20px;">Fetching and compressing previews...</div>
+            <div id="imgbb-loading" style="display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface-elevated); border: 1px solid var(--border-color); font-size: 13px;">
+                <span id="imgbb-loading-text">Fetching and compressing previews...</span>
+                <button type="button" id="imgbb-stop-fetch-btn" class="btn-secondary" style="padding: 4px 10px; font-size: 12px; flex-shrink: 0;" onclick="stopImgbbFetching()">Stop Loading</button>
+            </div>
             <div id="imgbb-preview-list" style="max-height: 52vh; overflow-y: auto; display: none; flex-direction: column; gap: 12px;"></div>
             <label style="margin-top: 6px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 8px;">
                 <input type="checkbox" id="imgbb-compress-checkbox" style="width: auto;"> Compress images before upload
             </label>
             <div class="modal-actions">
                 <button class="btn-cancel" onclick="closeImgbbModal()">Cancel</button>
+                <button class="btn-secondary" id="imgbb-upload-loaded-btn" style="display: none;" onclick="executeImgbbUpload()">Upload Loaded (0)</button>
                 <button class="btn-primary" id="imgbb-confirm-btn" onclick="executeImgbbUpload()">Upload</button>
             </div>
         </div>
@@ -4125,18 +4129,53 @@
         // Batch Image Upload & Migration Logic
         let imgbbUploadQueue = [];
         let modalForceProvider = null;
+        let imgbbFetchController = null;
+        let imgbbIsFetching = false;
+        let imgbbFetchSession = 0;
+
+        function stopImgbbFetching() {
+            if (imgbbFetchController) {
+                imgbbFetchController.abort();
+                imgbbFetchController = null;
+            }
+            imgbbIsFetching = false;
+            const loadingEl = document.getElementById('imgbb-loading');
+            if (loadingEl) loadingEl.style.display = 'none';
+            const loadedBtn = document.getElementById('imgbb-upload-loaded-btn');
+            if (loadedBtn) loadedBtn.style.display = 'none';
+            updateImgbbSelectionCount();
+        }
 
         function closeImgbbModal() {
+            imgbbFetchSession++;
+            stopImgbbFetching();
             document.getElementById('imgbb-modal').style.display = 'none';
         }
 
         function updateImgbbSelectionCount() {
             const countEl = document.getElementById('imgbb-selected-count');
             const confirmBtn = document.getElementById('imgbb-confirm-btn');
+            const loadedBtn = document.getElementById('imgbb-upload-loaded-btn');
             const boxes = Array.from(document.querySelectorAll('#imgbb-preview-list input[type="checkbox"]'));
             const checkedCount = boxes.filter(cb => cb.checked).length;
             if (countEl) countEl.innerText = `${checkedCount}/${boxes.length} selected`;
-            if (confirmBtn) confirmBtn.disabled = checkedCount === 0;
+
+            if (imgbbIsFetching) {
+                if (confirmBtn) confirmBtn.disabled = true;
+                if (loadedBtn) {
+                    loadedBtn.style.display = boxes.length > 0 ? 'inline-flex' : 'none';
+                    loadedBtn.disabled = checkedCount === 0;
+                    loadedBtn.innerText = `Upload Loaded (${checkedCount})`;
+                }
+            } else {
+                if (loadedBtn) loadedBtn.style.display = 'none';
+                if (confirmBtn) {
+                    confirmBtn.disabled = checkedCount === 0;
+                    confirmBtn.innerText = modalForceProvider === 'github'
+                        ? (checkedCount > 0 ? `Upload Selected (${checkedCount})` : 'Upload Selected to GitHub')
+                        : (checkedCount > 0 ? `Upload (${checkedCount})` : 'Upload');
+                }
+            }
         }
 
         function toggleAllImgbbCheckboxes(checked) {
@@ -4199,9 +4238,30 @@
             return 'png';
         }
 
-        async function fetchRemoteImageAsBase64(url) {
+        async function fetchWithTimeout(url, options = {}, timeoutMs = 15000, externalSignal = null) {
+            const controller = new AbortController();
+            const onExternalAbort = () => controller.abort();
+            if (externalSignal) {
+                if (externalSignal.aborted) controller.abort();
+                else externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+            }
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                return await fetch(url, { ...options, signal: controller.signal });
+            } catch (err) {
+                if (err.name === 'AbortError' && (!externalSignal || !externalSignal.aborted)) {
+                    throw new Error('Request timed out');
+                }
+                throw err;
+            } finally {
+                clearTimeout(timer);
+                if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
+            }
+        }
+
+        async function fetchRemoteImageAsBase64(url, signal = null) {
             let targetUrl = url;
-            const res = await fetch(targetUrl, { mode: 'cors' });
+            const res = await fetchWithTimeout(targetUrl, { mode: 'cors' }, 15000, signal);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
             const contentType = (res.headers.get('content-type') || '').toLowerCase();
@@ -4211,7 +4271,7 @@
                 const ogImg = doc.querySelector('meta[property="og:image"], meta[name="twitter:image"]');
                 const directUrl = ogImg ? (ogImg.getAttribute('content') || '').trim() : '';
                 if (!directUrl) throw new Error('Page URL did not contain a direct image');
-                const imgRes = await fetch(directUrl, { mode: 'cors' });
+                const imgRes = await fetchWithTimeout(directUrl, { mode: 'cors' }, 15000, signal);
                 if (!imgRes.ok) throw new Error(`HTTP ${imgRes.status}`);
                 const imgBlob = await imgRes.blob();
                 const mime = imgBlob.type || 'image/png';
@@ -4256,27 +4316,38 @@
                 return;
             }
 
+            stopImgbbFetching();
+            const mySession = ++imgbbFetchSession;
+            imgbbFetchController = new AbortController();
+            const signal = imgbbFetchController.signal;
+            imgbbIsFetching = true;
             modalForceProvider = 'github';
+
+            const previewListEl = document.getElementById('imgbb-preview-list');
+            const loadingEl = document.getElementById('imgbb-loading');
+            const loadingTextEl = document.getElementById('imgbb-loading-text');
+
             document.getElementById('img-modal-title').innerText = 'Migrate External Images to GitHub';
             document.getElementById('img-modal-subtitle').innerText = `Target: ${destDesc}`;
-            document.getElementById('imgbb-select-controls').style.display = 'none';
+            document.getElementById('imgbb-select-controls').style.display = 'flex';
             document.getElementById('imgbb-modal').style.display = 'flex';
-            document.getElementById('imgbb-loading').style.display = 'block';
-            document.getElementById('imgbb-preview-list').style.display = 'none';
-            document.getElementById('imgbb-preview-list').innerHTML = '';
-            document.getElementById('imgbb-confirm-btn').disabled = true;
-            document.getElementById('imgbb-confirm-btn').innerText = 'Upload Selected to GitHub';
+            loadingEl.style.display = 'flex';
+            previewListEl.style.display = 'flex';
+            previewListEl.innerHTML = '';
             document.getElementById('imgbb-compress-checkbox').checked = getStore('compressImages') === 'true';
 
             imgbbUploadQueue = [];
-            let html = '';
+            updateImgbbSelectionCount();
 
             for (let i = 0; i < uniqueItems.length; i++) {
+                if (signal.aborted || mySession !== imgbbFetchSession) break;
                 const entry = uniqueItems[i];
-                document.getElementById('imgbb-loading').innerText = `Fetching image ${i + 1}/${uniqueItems.length}...`;
+                loadingTextEl.innerText = `Fetching image ${i + 1}/${uniqueItems.length} (${imgbbUploadQueue.length} loaded)...`;
 
                 try {
-                    const fetched = await fetchRemoteImageAsBase64(entry.url);
+                    const fetched = await fetchRemoteImageAsBase64(entry.url, signal);
+                    if (signal.aborted || mySession !== imgbbFetchSession) break;
+
                     const ext = inferImageExtFromMimeOrUrl(fetched.mimeType, fetched.resolvedUrl);
                     const base64Content = fetched.base64;
                     const originalSize = Math.round((base64Content.length * 0.75) / 1024);
@@ -4289,6 +4360,7 @@
                             compressedSize = Math.round((compressedBase64.length * 0.75) / 1024);
                         } catch (_) {}
                     }
+                    if (signal.aborted || mySession !== imgbbFetchSession) break;
 
                     const queueIdx = imgbbUploadQueue.length;
                     imgbbUploadQueue.push({
@@ -4308,7 +4380,7 @@
                     const compSrc = compressedBase64 ? `data:image/jpeg;base64,${compressedBase64}` : origSrc;
                     const countBadge = entry.occurrences.length > 1 ? ` · used ${entry.occurrences.length}×` : '';
 
-                    html += `
+                    previewListEl.insertAdjacentHTML('beforeend', `
                         <div style="display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border-color); padding: 10px; border-radius: 10px; background: var(--surface-elevated);">
                             <div style="display: flex; align-items: center; gap: 10px;">
                                 <input type="checkbox" id="imgbb-check-${queueIdx}" checked onchange="updateImgbbSelectionCount()" style="width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0;">
@@ -4324,31 +4396,33 @@
                                     <img src="${compSrc}" onclick="openImageModal(this.src)" style="max-height: 130px; object-fit: contain; cursor: pointer; margin: 0 auto;">
                                 </div>
                             </div>
-                        </div>`;
+                        </div>`);
+                    updateImgbbSelectionCount();
                 } catch (err) {
-                    html += `<div style="color: var(--accent); padding: 10px; border: 1px solid var(--accent); border-radius: 10px; font-size: 12.5px; word-break: break-all;">Failed to fetch <code>${escapeHtml(entry.url)}</code>: ${escapeHtml(err.message)}</div>`;
+                    if (signal.aborted || mySession !== imgbbFetchSession) break;
+                    previewListEl.insertAdjacentHTML('beforeend', `<div style="color: var(--accent); padding: 10px; border: 1px solid var(--accent); border-radius: 10px; font-size: 12.5px; word-break: break-all;">Failed to fetch <code>${escapeHtml(entry.url)}</code>: ${escapeHtml(err.message)}</div>`);
                 }
             }
 
-            document.getElementById('imgbb-preview-list').innerHTML = html;
-            document.getElementById('imgbb-loading').style.display = 'none';
-            document.getElementById('imgbb-preview-list').style.display = 'flex';
-            document.getElementById('imgbb-select-controls').style.display = imgbbUploadQueue.length > 0 ? 'flex' : 'none';
-            updateImgbbSelectionCount();
+            if (mySession === imgbbFetchSession) {
+                imgbbIsFetching = false;
+                imgbbFetchController = null;
+                loadingEl.style.display = 'none';
+                updateImgbbSelectionCount();
+            }
         }
 
         async function uploadLocalImagesToImgBB() {
             const configErr = validateImageUploadConfig();
             if (configErr) { await customAlert(configErr); showView('settings'); return; }
 
+            stopImgbbFetching();
             modalForceProvider = null;
             const provider = getImageProvider();
             document.getElementById('img-modal-title').innerText = provider === 'github'
                 ? 'Upload Local Images to GitHub Repo'
                 : 'Upload Local Images to ImgBB';
             document.getElementById('img-modal-subtitle').innerText = '';
-            document.getElementById('imgbb-select-controls').style.display = 'none';
-            document.getElementById('imgbb-confirm-btn').innerText = 'Upload';
 
             const editor = document.getElementById('markdown-editor');
             let content = editor.value;
@@ -4361,20 +4435,30 @@
 
             if (localMatches.length === 0) { await customAlert("No local images found in this note to upload."); return; }
 
+            const mySession = ++imgbbFetchSession;
+            imgbbFetchController = new AbortController();
+            const signal = imgbbFetchController.signal;
+            imgbbIsFetching = true;
+
+            const previewListEl = document.getElementById('imgbb-preview-list');
+            const loadingEl = document.getElementById('imgbb-loading');
+            const loadingTextEl = document.getElementById('imgbb-loading-text');
+
+            document.getElementById('imgbb-select-controls').style.display = 'flex';
             document.getElementById('imgbb-modal').style.display = 'flex';
-            document.getElementById('imgbb-loading').style.display = 'block';
-            document.getElementById('imgbb-preview-list').style.display = 'none';
-            document.getElementById('imgbb-preview-list').innerHTML = '';
-            document.getElementById('imgbb-confirm-btn').disabled = true;
+            loadingEl.style.display = 'flex';
+            previewListEl.style.display = 'flex';
+            previewListEl.innerHTML = '';
 
             document.getElementById('imgbb-compress-checkbox').checked = getStore('compressImages') === 'true';
             const owner = getStore('ghOwner'); const repo = getStore('ghRepo'); const branch = getBranch();
 
             imgbbUploadQueue = [];
-            let html = '';
+            updateImgbbSelectionCount();
 
             for (let i = 0; i < localMatches.length; i++) {
-                document.getElementById('imgbb-loading').innerText = `Fetching & Compressing ${i+1}/${localMatches.length}...`;
+                if (signal.aborted || mySession !== imgbbFetchSession) break;
+                loadingTextEl.innerText = `Fetching & Compressing ${i+1}/${localMatches.length} (${imgbbUploadQueue.length} loaded)...`;
 
                 const fullMatch = localMatches[i][0]; const altText = localMatches[i][1]; let imgPath = decodeURIComponent(localMatches[i][2]);
                 let resolvedPath = imgPath.startsWith('/') ? imgPath.substring(1) : (currentPath.length ? `${currentPath.join('/')}/${imgPath}` : imgPath);
@@ -4385,16 +4469,17 @@
                     if (dirPath) dirUrl += `/${dirPath.split('/').map(encodeURIComponent).join('/')}`;
                     dirUrl += `?ref=${branch}`;
 
-                    const dirRes = await fetch(dirUrl, { headers: getApiHeaders() });
+                    const dirRes = await fetch(dirUrl, { headers: getApiHeaders(), signal });
                     if (!dirRes.ok) throw new Error(`Could not fetch directory: ${resolvedPath}`);
                     const dirData = await dirRes.json();
                     const fileMeta = dirData.find(f => f.name === fileName);
                     if (!fileMeta) throw new Error(`File not found: ${resolvedPath}`);
                     
                     const blobUrl = `https://api.github.com/repos/${owner}/${repo}/git/blobs/${fileMeta.sha}`;
-                    const blobRes = await fetch(blobUrl, { headers: getApiHeaders() });
+                    const blobRes = await fetch(blobUrl, { headers: getApiHeaders(), signal });
                     if (!blobRes.ok) throw new Error(`Failed to fetch blob: ${resolvedPath}`);
                     const blobData = await blobRes.json();
+                    if (signal.aborted || mySession !== imgbbFetchSession) break;
                     let base64Content = blobData.content.replace(/\s/g, '');
 
                     let originalSize = Math.round((base64Content.length * 0.75) / 1024);
@@ -4404,6 +4489,7 @@
                         compressedBase64 = await compressBase64Image(base64Content, 0.75, 1920);
                         compressedSize = Math.round((compressedBase64.length * 0.75) / 1024);
                     } catch(e) {}
+                    if (signal.aborted || mySession !== imgbbFetchSession) break;
 
                     const queueIdx = imgbbUploadQueue.length;
                     imgbbUploadQueue.push({
@@ -4416,7 +4502,7 @@
                     const origSrc = `data:image/png;base64,${base64Content}`;
                     const compSrc = compressedBase64 ? `data:image/jpeg;base64,${compressedBase64}` : origSrc;
 
-                    html += `
+                    previewListEl.insertAdjacentHTML('beforeend', `
                         <div style="display: flex; align-items: center; gap: 15px; border: 1px solid var(--border-color); padding: 10px; border-radius: 6px; background: var(--panel-bg);">
                             <input type="checkbox" id="imgbb-check-${queueIdx}" checked onchange="updateImgbbSelectionCount()" style="transform: scale(1.4); margin-left: 10px;">
                             <div style="flex: 1; text-align: center;">
@@ -4427,20 +4513,26 @@
                                 <strong>Compressed (${compressedBase64 ? compressedSize + ' KB' : 'N/A'})</strong>
                                 <img src="${compSrc}" onclick="openImageModal(this.src)" style="max-height: 140px; object-fit: contain; cursor: pointer;">
                             </div>
-                        </div>`;
+                        </div>`);
+                    updateImgbbSelectionCount();
                 } catch (err) {
-                    html += `<div style="color: var(--accent); padding: 10px; border: 1px solid var(--accent); border-radius: 6px;">Failed to load preview for ${imgPath}: ${err.message}</div>`;
+                    if (signal.aborted || mySession !== imgbbFetchSession) break;
+                    previewListEl.insertAdjacentHTML('beforeend', `<div style="color: var(--accent); padding: 10px; border: 1px solid var(--accent); border-radius: 6px;">Failed to load preview for ${imgPath}: ${err.message}</div>`);
                 }
             }
 
-            document.getElementById('imgbb-preview-list').innerHTML = html;
-            document.getElementById('imgbb-loading').style.display = 'none';
-            document.getElementById('imgbb-preview-list').style.display = 'flex';
-            document.getElementById('imgbb-select-controls').style.display = imgbbUploadQueue.length > 0 ? 'flex' : 'none';
-            updateImgbbSelectionCount();
+            if (mySession === imgbbFetchSession) {
+                imgbbIsFetching = false;
+                imgbbFetchController = null;
+                loadingEl.style.display = 'none';
+                updateImgbbSelectionCount();
+            }
         }
 
         async function executeImgbbUpload() {
+            imgbbFetchSession++;
+            stopImgbbFetching();
+
             const btn = document.getElementById('imgbb-confirm-btn');
             btn.disabled = true;
             const doCompress = document.getElementById('imgbb-compress-checkbox').checked;
