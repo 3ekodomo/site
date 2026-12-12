@@ -295,11 +295,13 @@
             min-height: 0;
             display: grid;
             grid-template-columns: minmax(270px, 0.9fr) minmax(380px, 1.45fr) minmax(300px, 1.05fr);
+            grid-template-rows: minmax(0, 1fr);
             gap: 0;
         }
 
         .workbench.source-collapsed {
             grid-template-columns: 42px minmax(420px, 1.45fr) minmax(320px, 1.1fr);
+            grid-template-rows: minmax(0, 1fr);
         }
 
         .pane {
@@ -451,6 +453,7 @@
             border-radius: 8px;
             border: 1px solid transparent;
             cursor: pointer;
+            flex-shrink: 0;
             transition: background-color 0.12s, border-color 0.12s;
         }
         .outline-item:hover {
@@ -599,6 +602,7 @@
             border: 1px dashed var(--border-strong);
             border-radius: 16px;
             background: color-mix(in srgb, var(--panel-bg) 60%, transparent);
+            flex-shrink: 0;
         }
         .empty-state h3 { margin: 12px 0 6px; font-size: 16px; }
         .empty-state p { margin: 0 0 16px; font-size: 13px; color: var(--muted); line-height: 1.5; }
@@ -612,6 +616,7 @@
             transition: border-color 0.14s, background-color 0.14s, box-shadow 0.14s;
             overflow: hidden;
             position: relative;
+            flex-shrink: 0;
         }
 
         .block-card:hover {
@@ -635,16 +640,70 @@
 
         .block-card.heading-card {
             border-left: 3px solid var(--accent);
+            background: color-mix(in srgb, var(--panel-bg) 82%, var(--surface) 18%);
         }
 
-        .block-card.section-collapsed-child {
-            display: none;
+        .block-card.heading-card .block-head {
+            border-bottom: none;
+            background: transparent;
+            padding: 9px 12px;
+        }
+
+        .heading-inline-title {
+            font-weight: 650;
+            color: var(--text);
+            min-width: 0;
+            white-space: normal;
+            word-break: break-word;
+            user-select: text;
+            line-height: 1.35;
+        }
+        .heading-inline-title.depth-1 { font-size: 15px; }
+        .heading-inline-title.depth-2 { font-size: 14px; }
+        .heading-inline-title.depth-3 { font-size: 13.5px; }
+        .heading-inline-title.depth-4,
+        .heading-inline-title.depth-5,
+        .heading-inline-title.depth-6 { font-size: 13px; }
+        .heading-inline-title.raw {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12.5px;
+            font-weight: 500;
+        }
+        .heading-inline-title code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.88em;
+            background: var(--surface);
+            padding: 1px 5px;
+            border-radius: 5px;
+            border: 1px solid var(--border);
+        }
+
+        .block-card.section-child {
+            margin-left: 14px;
+        }
+
+        .collapsed-count-chip {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10.5px;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .collapsed-count-chip:hover {
+            border-color: var(--accent);
+            color: var(--accent);
         }
 
         .block-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            flex-wrap: wrap;
             gap: 8px;
             padding: 7px 10px;
             border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
@@ -1128,9 +1187,11 @@
                             <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                         </button>
                     </div>
-                    <button class="btn btn-sm" id="select-all-btn" title="Select all visible blocks">Select All</button>
+                    <button class="btn btn-sm" id="select-all-btn" title="Select all visible blocks">All</button>
                     <button class="btn btn-sm" id="select-none-btn" title="Deselect all blocks">None</button>
                     <button class="btn btn-sm" id="invert-btn" title="Flip selected and unselected blocks">Invert</button>
+                    <button class="btn btn-sm" id="quick-code-btn" title="Select only code blocks">Code Only</button>
+                    <button class="btn btn-sm" id="quick-headings-btn" title="Select only headings">Headings Only</button>
                 </div>
                 <div class="toolbar-row" style="justify-content: space-between;">
                     <div class="filter-pills" id="type-filters">
@@ -1143,10 +1204,7 @@
                         <button class="pill" data-type="blockquote">Quotes</button>
                         <button class="pill" data-type="math">Math</button>
                     </div>
-                    <div class="toolbar-row" style="gap: 4px;">
-                        <button class="pill" id="quick-code-btn" title="Select only code blocks">+ Code Only</button>
-                        <button class="pill" id="quick-headings-btn" title="Select only headings">+ Headings</button>
-                    </div>
+                    <button class="btn btn-sm btn-ghost" id="toggle-all-sections-btn" title="Expand or collapse all sections" style="display:none;">Collapse all</button>
                 </div>
             </div>
 
@@ -1294,6 +1352,7 @@
                 selectedSubItems: new Map(), // blockId -> Set<number>
                 trimmedBlocks: new Map(),    // blockId -> string
                 collapsedSections: new Set(),
+                expandedInHeadings: new Set(),
                 lastClickedBlockIndex: null,
                 manualOutputOverride: null,
                 undoStack: [],
@@ -1313,6 +1372,7 @@
                 blockSearch: document.getElementById('block-search'),
                 searchClearBtn: document.getElementById('search-clear-btn'),
                 typeFilters: document.getElementById('type-filters'),
+                toggleAllSectionsBtn: document.getElementById('toggle-all-sections-btn'),
                 undoBtn: document.getElementById('undo-btn'),
                 outputTextarea: document.getElementById('output-textarea'),
                 outputPreview: document.getElementById('output-preview'),
@@ -1618,6 +1678,7 @@
                     state.selectedSubItems.clear();
                     state.trimmedBlocks.clear();
                     state.collapsedSections.clear();
+                    state.expandedInHeadings.clear();
                     state.lastClickedBlockIndex = null;
                     state.manualOutputOverride = null;
                 } else {
@@ -1627,6 +1688,7 @@
                     for (const id of [...state.selectedSubItems.keys()]) if (!validIds.has(id)) state.selectedSubItems.delete(id);
                     for (const id of [...state.trimmedBlocks.keys()]) if (!validIds.has(id)) state.trimmedBlocks.delete(id);
                     for (const id of [...state.collapsedSections]) if (!validIds.has(id)) state.collapsedSections.delete(id);
+                    for (const id of [...state.expandedInHeadings]) if (!validIds.has(id)) state.expandedInHeadings.delete(id);
                 }
 
                 updateSourceStats();
@@ -1839,10 +1901,381 @@
                 });
             }
 
+            function updateSectionToggleButton() {
+                const headingsWithChildren = state.blocks.filter(
+                    b => b.type === 'heading' && b.sectionRange && b.sectionRange[1] >= b.sectionRange[0]
+                );
+                const showBtn = !state.searchQuery.trim()
+                    && (state.typeFilter === 'all' || state.typeFilter === 'heading')
+                    && headingsWithChildren.length > 0;
+
+                el.toggleAllSectionsBtn.style.display = showBtn ? 'inline-flex' : 'none';
+                if (!showBtn) return;
+
+                if (state.typeFilter === 'heading') {
+                    const anyExpanded = headingsWithChildren.some(h => state.expandedInHeadings.has(h.id));
+                    el.toggleAllSectionsBtn.textContent = anyExpanded ? 'Collapse all' : 'Expand all';
+                } else {
+                    const anyCollapsed = headingsWithChildren.some(h => state.collapsedSections.has(h.id));
+                    el.toggleAllSectionsBtn.textContent = anyCollapsed ? 'Expand all' : 'Collapse all';
+                }
+            }
+
+            function buildBlockCard(block, opts = {}) {
+                const { isChild = false, isHeadingsAccordion = false, hiddenSet = null } = opts;
+                const selState = getBlockSelectionState(block);
+                const isTrimmed = state.trimmedBlocks.has(block.id);
+                const isSplit = state.splitOpen.has(block.id);
+                const badge = getBadgeInfo(block);
+
+                const card = document.createElement('article');
+                card.className = 'block-card';
+                card.dataset.blockId = block.id;
+                card.dataset.blockIndex = block.index;
+                if (block.type === 'heading') card.classList.add('heading-card');
+                if (isChild) card.classList.add('section-child');
+                if (selState === 'all') card.classList.add('selected');
+                else if (selState === 'partial') card.classList.add('partial');
+                if (isTrimmed) card.classList.add('trimmed');
+
+                const head = document.createElement('div');
+                head.className = 'block-head';
+
+                const headLeft = document.createElement('div');
+                headLeft.className = 'block-head-left';
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.className = 'block-check';
+                checkbox.checked = selState === 'all';
+                checkbox.indeterminate = selState === 'partial';
+                checkbox.setAttribute('aria-label', `Select ${badge.label}`);
+
+                const handleToggle = (ev) => {
+                    ev.stopPropagation();
+                    pushUndo();
+                    if (ev.shiftKey && state.lastClickedBlockIndex !== null) {
+                        const start = Math.min(state.lastClickedBlockIndex, block.index);
+                        const end = Math.max(state.lastClickedBlockIndex, block.index);
+                        const targetState = selState !== 'all';
+                        for (let i = start; i <= end; i++) {
+                            if (!hiddenSet || !hiddenSet.has(state.blocks[i].id)) {
+                                toggleSingleBlock(state.blocks[i], targetState);
+                            }
+                        }
+                    } else {
+                        toggleSingleBlock(block);
+                    }
+                    state.lastClickedBlockIndex = block.index;
+                    state.manualOutputOverride = null;
+                    renderOutline();
+                    renderBlocks();
+                    updateOutput();
+                    saveToStorage();
+                };
+
+                checkbox.onclick = handleToggle;
+                head.onclick = (ev) => {
+                    if (ev.target.closest('button, .collapsed-count-chip')) return;
+                    handleToggle(ev);
+                };
+
+                const badgeEl = document.createElement('span');
+                badgeEl.className = `type-badge ${badge.cls}`;
+                badgeEl.textContent = badge.label;
+
+                headLeft.appendChild(checkbox);
+                headLeft.appendChild(badgeEl);
+
+                // Inline heading title inside heading card header
+                if (block.type === 'heading') {
+                    const headingTitle = document.createElement('div');
+                    headingTitle.className = `heading-inline-title depth-${block.depth} ${state.blockMode === 'raw' ? 'raw' : ''}`;
+                    headingTitle.dataset.blockId = block.id;
+                    const displaySource = isTrimmed ? state.trimmedBlocks.get(block.id) : block.raw;
+                    if (state.blockMode === 'raw') {
+                        headingTitle.textContent = displaySource;
+                    } else {
+                        const cleanHeadingMd = displaySource.replace(/^#{1,6}\s+/, '');
+                        const rendered = renderMarkdownStringToHtml(cleanHeadingMd).replace(/^<p>|<\/p>\s*$/g, '');
+                        headingTitle.innerHTML = rendered || escapeHtml(cleanHeadingMd);
+                    }
+                    headLeft.appendChild(headingTitle);
+                } else if (badge.meta) {
+                    const meta = document.createElement('span');
+                    meta.className = 'meta-tag';
+                    meta.textContent = badge.meta;
+                    headLeft.appendChild(meta);
+                }
+
+                if (selState === 'partial') {
+                    const sub = ensureSubItems(block);
+                    const pickedCount = state.selectedSubItems.get(block.id)?.size || 0;
+                    const partTag = document.createElement('span');
+                    partTag.className = 'meta-tag';
+                    partTag.style.color = 'var(--indigo)';
+                    partTag.textContent = `${pickedCount}/${sub.items.length} picked`;
+                    headLeft.appendChild(partTag);
+                }
+
+                if (isTrimmed) {
+                    const trimPill = document.createElement('span');
+                    trimPill.className = 'trimmed-pill';
+                    trimPill.textContent = 'Trimmed';
+                    const resetTrim = document.createElement('button');
+                    resetTrim.className = 'btn btn-ghost btn-sm';
+                    resetTrim.style.height = '18px';
+                    resetTrim.style.padding = '0 4px';
+                    resetTrim.textContent = '×';
+                    resetTrim.title = 'Restore full block';
+                    resetTrim.onclick = (e) => {
+                        e.stopPropagation();
+                        pushUndo();
+                        state.trimmedBlocks.delete(block.id);
+                        state.manualOutputOverride = null;
+                        renderBlocks();
+                        updateOutput();
+                        saveToStorage();
+                    };
+                    trimPill.appendChild(resetTrim);
+                    headLeft.appendChild(trimPill);
+                }
+
+                const headActions = document.createElement('div');
+                headActions.className = 'block-head-actions';
+
+                // Section controls on headings
+                if (block.type === 'heading' && block.sectionRange) {
+                    const [s, e] = block.sectionRange;
+                    const childCount = Math.max(0, e - s + 1);
+                    if (childCount > 0) {
+                        const secIndices = [block.index];
+                        for (let i = s; i <= e; i++) secIndices.push(i);
+                        const allSecSelected = secIndices.every(i => getBlockSelectionState(state.blocks[i]) === 'all');
+
+                        const isExpanded = isHeadingsAccordion
+                            ? state.expandedInHeadings.has(block.id)
+                            : !state.collapsedSections.has(block.id);
+
+                        const toggleExpand = (ev) => {
+                            ev.stopPropagation();
+                            if (isHeadingsAccordion) {
+                                if (isExpanded) state.expandedInHeadings.delete(block.id);
+                                else state.expandedInHeadings.add(block.id);
+                            } else {
+                                if (isExpanded) state.collapsedSections.add(block.id);
+                                else state.collapsedSections.delete(block.id);
+                            }
+                            renderBlocks();
+                        };
+
+                        if (!isExpanded && !state.searchQuery.trim()) {
+                            const chip = document.createElement('span');
+                            chip.className = 'collapsed-count-chip';
+                            chip.textContent = isHeadingsAccordion ? `${childCount} items` : `${childCount} hidden`;
+                            chip.title = 'Click to expand section';
+                            chip.onclick = toggleExpand;
+                            headActions.appendChild(chip);
+                        }
+
+                        const secBtn = document.createElement('button');
+                        secBtn.className = `btn btn-sm ${allSecSelected ? 'active' : ''}`;
+                        secBtn.textContent = allSecSelected ? `Section ✓ (${childCount + 1})` : `Select section (${childCount + 1})`;
+                        secBtn.title = 'Select/deselect this heading and all blocks under it';
+                        secBtn.onclick = (ev) => {
+                            ev.stopPropagation();
+                            toggleSection(block);
+                        };
+                        headActions.appendChild(secBtn);
+
+                        if (!state.searchQuery.trim() && (state.typeFilter === 'all' || state.typeFilter === 'heading')) {
+                            const colBtn = document.createElement('button');
+                            colBtn.className = 'btn btn-icon btn-sm';
+                            colBtn.title = isExpanded ? 'Collapse section' : 'Expand section';
+                            colBtn.innerHTML = isExpanded
+                                ? '<svg class="icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>'
+                                : '<svg class="icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>';
+                            colBtn.onclick = toggleExpand;
+                            headActions.appendChild(colBtn);
+                        }
+                    }
+                }
+
+                // Split button for Lists, Tables, Multi-line/sentence blocks
+                if (canSplitBlock(block)) {
+                    const splitBtn = document.createElement('button');
+                    splitBtn.className = `btn btn-sm ${isSplit ? 'active' : ''}`;
+                    splitBtn.textContent = isSplit ? 'Done split' : (block.type === 'table' ? 'Split rows' : block.type === 'list' ? 'Split items' : 'Split lines');
+                    splitBtn.title = 'Pick individual items inside this block';
+                    splitBtn.onclick = (ev) => {
+                        ev.stopPropagation();
+                        if (isSplit) {
+                            state.splitOpen.delete(block.id);
+                        } else {
+                            const sub = ensureSubItems(block);
+                            state.splitOpen.add(block.id);
+                            if (sub && !state.selectedSubItems.has(block.id)) {
+                                if (state.selectedBlocks.has(block.id)) {
+                                    state.selectedSubItems.set(block.id, new Set(sub.items.map((_, i) => i)));
+                                } else {
+                                    state.selectedSubItems.set(block.id, new Set());
+                                }
+                            }
+                        }
+                        renderBlocks();
+                    };
+                    headActions.appendChild(splitBtn);
+                }
+
+                // 1-click copy single block
+                const copyOneBtn = document.createElement('button');
+                copyOneBtn.className = 'btn btn-icon btn-sm';
+                copyOneBtn.title = 'Copy just this block';
+                copyOneBtn.innerHTML = '<svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+                copyOneBtn.onclick = async (ev) => {
+                    ev.stopPropagation();
+                    const content = getExtractedBlockMarkdown(block) || block.raw;
+                    await copyTextToClipboard(content);
+                    showToast('Block markdown copied');
+                };
+                headActions.appendChild(copyOneBtn);
+
+                head.appendChild(headLeft);
+                head.appendChild(headActions);
+                card.appendChild(head);
+
+                // Heading cards render cleanly as a single bar without a redundant body box
+                if (block.type === 'heading') {
+                    return card;
+                }
+
+                // Card Body
+                const body = document.createElement('div');
+                body.className = 'block-body';
+                body.dataset.blockId = block.id;
+
+                if (isSplit) {
+                    const sub = ensureSubItems(block);
+                    const pickedSet = state.selectedSubItems.get(block.id) || new Set();
+                    const wrap = document.createElement('div');
+                    wrap.className = 'subitems-wrap';
+
+                    const banner = document.createElement('div');
+                    banner.className = 'subitems-banner';
+                    const bannerLabel = document.createElement('span');
+                    bannerLabel.textContent = sub.mode === 'table'
+                        ? `Table rows (${pickedSet.size}/${sub.items.length} selected — header kept automatically)`
+                        : `Pick individual parts (${pickedSet.size}/${sub.items.length} selected)`;
+                    const bannerBtns = document.createElement('div');
+                    bannerBtns.style.display = 'flex';
+                    bannerBtns.style.gap = '4px';
+
+                    const allSubBtn = document.createElement('button');
+                    allSubBtn.className = 'btn btn-sm';
+                    allSubBtn.textContent = 'All';
+                    allSubBtn.onclick = () => {
+                        pushUndo();
+                        state.selectedSubItems.set(block.id, new Set(sub.items.map((_, i) => i)));
+                        state.selectedBlocks.add(block.id);
+                        state.manualOutputOverride = null;
+                        renderBlocks();
+                        updateOutput();
+                        saveToStorage();
+                    };
+
+                    const noneSubBtn = document.createElement('button');
+                    noneSubBtn.className = 'btn btn-sm';
+                    noneSubBtn.textContent = 'None';
+                    noneSubBtn.onclick = () => {
+                        pushUndo();
+                        state.selectedSubItems.set(block.id, new Set());
+                        state.selectedBlocks.delete(block.id);
+                        state.manualOutputOverride = null;
+                        renderBlocks();
+                        updateOutput();
+                        saveToStorage();
+                    };
+
+                    bannerBtns.appendChild(allSubBtn);
+                    bannerBtns.appendChild(noneSubBtn);
+                    banner.appendChild(bannerLabel);
+                    banner.appendChild(bannerBtns);
+                    wrap.appendChild(banner);
+
+                    if (sub.mode === 'table' && sub.headerCells.length) {
+                        const hdrNote = document.createElement('div');
+                        hdrNote.className = 'mono-stat';
+                        hdrNote.style.padding = '4px 8px';
+                        hdrNote.style.color = 'var(--muted)';
+                        hdrNote.textContent = `Header: ${sub.headerCells.join(' | ')}`;
+                        wrap.appendChild(hdrNote);
+                    }
+
+                    sub.items.forEach((item, subIdx) => {
+                        const isChecked = pickedSet.has(subIdx);
+                        const row = document.createElement('label');
+                        row.className = `subitem-row ${isChecked ? 'checked' : ''}`;
+
+                        const cb = document.createElement('input');
+                        cb.type = 'checkbox';
+                        cb.checked = isChecked;
+                        cb.onchange = () => {
+                            pushUndo();
+                            const curSet = state.selectedSubItems.get(block.id) || new Set();
+                            if (cb.checked) curSet.add(subIdx);
+                            else curSet.delete(subIdx);
+                            state.selectedSubItems.set(block.id, curSet);
+                            if (curSet.size > 0) state.selectedBlocks.add(block.id);
+                            else state.selectedBlocks.delete(block.id);
+                            state.trimmedBlocks.delete(block.id);
+                            state.manualOutputOverride = null;
+                            renderBlocks();
+                            updateOutput();
+                            saveToStorage();
+                        };
+
+                        const content = document.createElement('div');
+                        content.className = `subitem-content ${state.blockMode === 'raw' ? 'raw' : 'md-render'}`;
+                        if (state.blockMode === 'raw') {
+                            content.textContent = item.raw;
+                        } else {
+                            const mdForItem = sub.mode === 'table'
+                                ? `${sub.headerRaw}\n${item.raw}`
+                                : item.raw;
+                            content.innerHTML = renderMarkdownStringToHtml(mdForItem);
+                        }
+
+                        row.appendChild(cb);
+                        row.appendChild(content);
+                        wrap.appendChild(row);
+                    });
+
+                    body.appendChild(wrap);
+                } else if (state.blockMode === 'raw') {
+                    body.classList.add('raw-mode');
+                    body.textContent = isTrimmed ? state.trimmedBlocks.get(block.id) : block.raw;
+                } else {
+                    body.classList.add('md-render');
+                    const html = isTrimmed
+                        ? renderMarkdownStringToHtml(state.trimmedBlocks.get(block.id))
+                        : renderTokensToHtml([block.token], state.linksMap);
+                    if (html && html.trim()) {
+                        body.innerHTML = html;
+                        highlightCodeInside(body);
+                    } else {
+                        body.innerHTML = `<pre style="margin:0;color:var(--muted);font-size:12px;white-space:pre-wrap;">${escapeHtml(block.raw)}</pre>`;
+                    }
+                }
+
+                card.appendChild(body);
+                return card;
+            }
+
             function renderBlocks() {
                 const container = el.blocksContainer;
                 const prevScroll = container.scrollTop;
                 hideSnipPopover();
+                updateSectionToggleButton();
 
                 if (!state.blocks.length) {
                     container.innerHTML = `
@@ -1860,7 +2293,41 @@
                     return;
                 }
 
-                // Determine collapsed child indices (only collapse when not searching/filtering)
+                const visible = getVisibleBlocks();
+                container.innerHTML = '';
+
+                if (!visible.length) {
+                    container.innerHTML = `<div class="empty-state"><h3>No matching blocks</h3><p>Try clearing your filter or keyword search.</p></div>`;
+                    updatePickerCounters();
+                    return;
+                }
+
+                const frag = document.createDocumentFragment();
+
+                // Headings accordion mode (when Headings tab is active and no search filter)
+                if (state.typeFilter === 'heading' && !state.searchQuery.trim()) {
+                    const alreadyShown = new Set();
+                    for (const heading of visible) {
+                        if (alreadyShown.has(heading.id)) continue;
+                        alreadyShown.add(heading.id);
+                        frag.appendChild(buildBlockCard(heading, { isHeadingsAccordion: true }));
+
+                        if (state.expandedInHeadings.has(heading.id) && heading.sectionRange) {
+                            const [s, e] = heading.sectionRange;
+                            for (let i = s; i <= e; i++) {
+                                const child = state.blocks[i];
+                                alreadyShown.add(child.id);
+                                frag.appendChild(buildBlockCard(child, { isChild: true }));
+                            }
+                        }
+                    }
+                    container.appendChild(frag);
+                    container.scrollTop = prevScroll;
+                    updatePickerCounters();
+                    return;
+                }
+
+                // Determine collapsed child indices in All view
                 const hiddenByCollapse = new Set();
                 if (!state.searchQuery.trim() && state.typeFilter === 'all') {
                     for (const id of state.collapsedSections) {
@@ -1873,326 +2340,19 @@
                     }
                 }
 
-                const visible = getVisibleBlocks();
-                container.innerHTML = '';
-
-                if (!visible.length) {
-                    container.innerHTML = `<div class="empty-state"><h3>No matching blocks</h3><p>Try clearing your filter or keyword search.</p></div>`;
-                    updatePickerCounters();
-                    return;
-                }
-
-                const frag = document.createDocumentFragment();
-
+                let insideHeadingSection = false;
                 for (const block of visible) {
+                    if (block.type === 'heading') {
+                        insideHeadingSection = true;
+                    }
                     if (hiddenByCollapse.has(block.id)) continue;
 
-                    const selState = getBlockSelectionState(block);
-                    const isTrimmed = state.trimmedBlocks.has(block.id);
-                    const isSplit = state.splitOpen.has(block.id);
-                    const badge = getBadgeInfo(block);
+                    const isChild = state.typeFilter === 'all'
+                        && !state.searchQuery.trim()
+                        && insideHeadingSection
+                        && block.type !== 'heading';
 
-                    const card = document.createElement('article');
-                    card.className = 'block-card';
-                    card.dataset.blockId = block.id;
-                    card.dataset.blockIndex = block.index;
-                    if (block.type === 'heading') card.classList.add('heading-card');
-                    if (selState === 'all') card.classList.add('selected');
-                    else if (selState === 'partial') card.classList.add('partial');
-                    if (isTrimmed) card.classList.add('trimmed');
-
-                    // Card Header
-                    const head = document.createElement('div');
-                    head.className = 'block-head';
-
-                    const headLeft = document.createElement('div');
-                    headLeft.className = 'block-head-left';
-
-                    const checkbox = document.createElement('input');
-                    checkbox.type = 'checkbox';
-                    checkbox.className = 'block-check';
-                    checkbox.checked = selState === 'all';
-                    checkbox.indeterminate = selState === 'partial';
-                    checkbox.setAttribute('aria-label', `Select ${badge.label}`);
-
-                    const handleToggle = (ev) => {
-                        ev.stopPropagation();
-                        pushUndo();
-                        if (ev.shiftKey && state.lastClickedBlockIndex !== null) {
-                            const start = Math.min(state.lastClickedBlockIndex, block.index);
-                            const end = Math.max(state.lastClickedBlockIndex, block.index);
-                            const targetState = selState !== 'all';
-                            for (let i = start; i <= end; i++) {
-                                if (!hiddenByCollapse.has(state.blocks[i].id)) {
-                                    toggleSingleBlock(state.blocks[i], targetState);
-                                }
-                            }
-                        } else {
-                            toggleSingleBlock(block);
-                        }
-                        state.lastClickedBlockIndex = block.index;
-                        state.manualOutputOverride = null;
-                        renderOutline();
-                        renderBlocks();
-                        updateOutput();
-                        saveToStorage();
-                    };
-
-                    checkbox.onclick = handleToggle;
-                    head.onclick = (ev) => {
-                        if (ev.target.closest('button')) return;
-                        handleToggle(ev);
-                    };
-
-                    const badgeEl = document.createElement('span');
-                    badgeEl.className = `type-badge ${badge.cls}`;
-                    badgeEl.textContent = badge.label;
-
-                    headLeft.appendChild(checkbox);
-                    headLeft.appendChild(badgeEl);
-
-                    if (badge.meta) {
-                        const meta = document.createElement('span');
-                        meta.className = 'meta-tag';
-                        meta.textContent = badge.meta;
-                        headLeft.appendChild(meta);
-                    }
-
-                    if (selState === 'partial') {
-                        const sub = ensureSubItems(block);
-                        const pickedCount = state.selectedSubItems.get(block.id)?.size || 0;
-                        const partTag = document.createElement('span');
-                        partTag.className = 'meta-tag';
-                        partTag.style.color = 'var(--indigo)';
-                        partTag.textContent = `${pickedCount}/${sub.items.length} picked`;
-                        headLeft.appendChild(partTag);
-                    }
-
-                    if (isTrimmed) {
-                        const trimPill = document.createElement('span');
-                        trimPill.className = 'trimmed-pill';
-                        trimPill.textContent = 'Trimmed';
-                        const resetTrim = document.createElement('button');
-                        resetTrim.className = 'btn btn-ghost btn-sm';
-                        resetTrim.style.height = '18px';
-                        resetTrim.style.padding = '0 4px';
-                        resetTrim.textContent = '×';
-                        resetTrim.title = 'Restore full block';
-                        resetTrim.onclick = (e) => {
-                            e.stopPropagation();
-                            pushUndo();
-                            state.trimmedBlocks.delete(block.id);
-                            state.manualOutputOverride = null;
-                            renderBlocks();
-                            updateOutput();
-                            saveToStorage();
-                        };
-                        trimPill.appendChild(resetTrim);
-                        headLeft.appendChild(trimPill);
-                    }
-
-                    const headActions = document.createElement('div');
-                    headActions.className = 'block-head-actions';
-
-                    // Section controls on headings
-                    if (block.type === 'heading' && block.sectionRange) {
-                        const [s, e] = block.sectionRange;
-                        const childCount = Math.max(0, e - s + 1);
-                        if (childCount > 0) {
-                            const secIndices = [block.index];
-                            for (let i = s; i <= e; i++) secIndices.push(i);
-                            const allSecSelected = secIndices.every(i => getBlockSelectionState(state.blocks[i]) === 'all');
-
-                            const secBtn = document.createElement('button');
-                            secBtn.className = `btn btn-sm ${allSecSelected ? 'active' : ''}`;
-                            secBtn.textContent = allSecSelected ? `Section ✓ (${childCount + 1})` : `Select section (${childCount + 1})`;
-                            secBtn.title = 'Select/deselect this heading and all blocks under it';
-                            secBtn.onclick = (ev) => {
-                                ev.stopPropagation();
-                                toggleSection(block);
-                            };
-                            headActions.appendChild(secBtn);
-
-                            const isCollapsed = state.collapsedSections.has(block.id);
-                            const colBtn = document.createElement('button');
-                            colBtn.className = 'btn btn-icon btn-sm';
-                            colBtn.title = isCollapsed ? 'Expand section' : 'Collapse section';
-                            colBtn.innerHTML = isCollapsed
-                                ? '<svg class="icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>'
-                                : '<svg class="icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>';
-                            colBtn.onclick = (ev) => {
-                                ev.stopPropagation();
-                                if (isCollapsed) state.collapsedSections.delete(block.id);
-                                else state.collapsedSections.add(block.id);
-                                renderBlocks();
-                            };
-                            headActions.appendChild(colBtn);
-                        }
-                    }
-
-                    // Split button for Lists, Tables, Multi-line/sentence blocks
-                    if (canSplitBlock(block)) {
-                        const splitBtn = document.createElement('button');
-                        splitBtn.className = `btn btn-sm ${isSplit ? 'active' : ''}`;
-                        splitBtn.textContent = isSplit ? 'Done split' : (block.type === 'table' ? 'Split rows' : block.type === 'list' ? 'Split items' : 'Split lines');
-                        splitBtn.title = 'Pick individual items inside this block';
-                        splitBtn.onclick = (ev) => {
-                            ev.stopPropagation();
-                            if (isSplit) {
-                                state.splitOpen.delete(block.id);
-                            } else {
-                                const sub = ensureSubItems(block);
-                                state.splitOpen.add(block.id);
-                                if (sub && !state.selectedSubItems.has(block.id)) {
-                                    if (state.selectedBlocks.has(block.id)) {
-                                        state.selectedSubItems.set(block.id, new Set(sub.items.map((_, i) => i)));
-                                    } else {
-                                        state.selectedSubItems.set(block.id, new Set());
-                                    }
-                                }
-                            }
-                            renderBlocks();
-                        };
-                        headActions.appendChild(splitBtn);
-                    }
-
-                    // 1-click copy single block
-                    const copyOneBtn = document.createElement('button');
-                    copyOneBtn.className = 'btn btn-icon btn-sm';
-                    copyOneBtn.title = 'Copy just this block';
-                    copyOneBtn.innerHTML = '<svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-                    copyOneBtn.onclick = async (ev) => {
-                        ev.stopPropagation();
-                        const content = getExtractedBlockMarkdown(block) || block.raw;
-                        await copyTextToClipboard(content);
-                        showToast('Block markdown copied');
-                    };
-                    headActions.appendChild(copyOneBtn);
-
-                    head.appendChild(headLeft);
-                    head.appendChild(headActions);
-                    card.appendChild(head);
-
-                    // Card Body
-                    const body = document.createElement('div');
-                    body.className = 'block-body';
-                    body.dataset.blockId = block.id;
-
-                    if (isSplit) {
-                        const sub = ensureSubItems(block);
-                        const pickedSet = state.selectedSubItems.get(block.id) || new Set();
-                        const wrap = document.createElement('div');
-                        wrap.className = 'subitems-wrap';
-
-                        const banner = document.createElement('div');
-                        banner.className = 'subitems-banner';
-                        const bannerLabel = document.createElement('span');
-                        bannerLabel.textContent = sub.mode === 'table'
-                            ? `Table rows (${pickedSet.size}/${sub.items.length} selected — header kept automatically)`
-                            : `Pick individual parts (${pickedSet.size}/${sub.items.length} selected)`;
-                        const bannerBtns = document.createElement('div');
-                        bannerBtns.style.display = 'flex';
-                        bannerBtns.style.gap = '4px';
-
-                        const allSubBtn = document.createElement('button');
-                        allSubBtn.className = 'btn btn-sm';
-                        allSubBtn.textContent = 'All';
-                        allSubBtn.onclick = () => {
-                            pushUndo();
-                            state.selectedSubItems.set(block.id, new Set(sub.items.map((_, i) => i)));
-                            state.selectedBlocks.add(block.id);
-                            state.manualOutputOverride = null;
-                            renderBlocks();
-                            updateOutput();
-                            saveToStorage();
-                        };
-
-                        const noneSubBtn = document.createElement('button');
-                        noneSubBtn.className = 'btn btn-sm';
-                        noneSubBtn.textContent = 'None';
-                        noneSubBtn.onclick = () => {
-                            pushUndo();
-                            state.selectedSubItems.set(block.id, new Set());
-                            state.selectedBlocks.delete(block.id);
-                            state.manualOutputOverride = null;
-                            renderBlocks();
-                            updateOutput();
-                            saveToStorage();
-                        };
-
-                        bannerBtns.appendChild(allSubBtn);
-                        bannerBtns.appendChild(noneSubBtn);
-                        banner.appendChild(bannerLabel);
-                        banner.appendChild(bannerBtns);
-                        wrap.appendChild(banner);
-
-                        if (sub.mode === 'table' && sub.headerCells.length) {
-                            const hdrNote = document.createElement('div');
-                            hdrNote.className = 'mono-stat';
-                            hdrNote.style.padding = '4px 8px';
-                            hdrNote.style.color = 'var(--muted)';
-                            hdrNote.textContent = `Header: ${sub.headerCells.join(' | ')}`;
-                            wrap.appendChild(hdrNote);
-                        }
-
-                        sub.items.forEach((item, subIdx) => {
-                            const isChecked = pickedSet.has(subIdx);
-                            const row = document.createElement('label');
-                            row.className = `subitem-row ${isChecked ? 'checked' : ''}`;
-
-                            const cb = document.createElement('input');
-                            cb.type = 'checkbox';
-                            cb.checked = isChecked;
-                            cb.onchange = () => {
-                                pushUndo();
-                                const curSet = state.selectedSubItems.get(block.id) || new Set();
-                                if (cb.checked) curSet.add(subIdx);
-                                else curSet.delete(subIdx);
-                                state.selectedSubItems.set(block.id, curSet);
-                                if (curSet.size > 0) state.selectedBlocks.add(block.id);
-                                else state.selectedBlocks.delete(block.id);
-                                state.trimmedBlocks.delete(block.id);
-                                state.manualOutputOverride = null;
-                                renderBlocks();
-                                updateOutput();
-                                saveToStorage();
-                            };
-
-                            const content = document.createElement('div');
-                            content.className = `subitem-content ${state.blockMode === 'raw' ? 'raw' : 'md-render'}`;
-                            if (state.blockMode === 'raw') {
-                                content.textContent = item.raw;
-                            } else {
-                                const mdForItem = sub.mode === 'table'
-                                    ? `${sub.headerRaw}\n${item.raw}`
-                                    : item.raw;
-                                content.innerHTML = renderMarkdownStringToHtml(mdForItem);
-                            }
-
-                            row.appendChild(cb);
-                            row.appendChild(content);
-                            wrap.appendChild(row);
-                        });
-
-                        body.appendChild(wrap);
-                    } else if (state.blockMode === 'raw') {
-                        body.classList.add('raw-mode');
-                        body.textContent = isTrimmed ? state.trimmedBlocks.get(block.id) : block.raw;
-                    } else {
-                        body.classList.add('md-render');
-                        const html = isTrimmed
-                            ? renderMarkdownStringToHtml(state.trimmedBlocks.get(block.id))
-                            : renderTokensToHtml([block.token], state.linksMap);
-                        if (html && html.trim()) {
-                            body.innerHTML = html;
-                            highlightCodeInside(body);
-                        } else {
-                            body.innerHTML = `<pre style="margin:0;color:var(--muted);font-size:12px;white-space:pre-wrap;">${escapeHtml(block.raw)}</pre>`;
-                        }
-                    }
-
-                    card.appendChild(body);
-                    frag.appendChild(card);
+                    frag.appendChild(buildBlockCard(block, { isChild, hiddenSet: hiddenByCollapse }));
                 }
 
                 container.appendChild(frag);
@@ -2297,7 +2457,7 @@
                     }
                     const anchorNode = sel.anchorNode;
                     const element = anchorNode && anchorNode.nodeType === 3 ? anchorNode.parentElement : anchorNode;
-                    const bodyEl = element && element.closest ? element.closest('.block-body[data-block-id]') : null;
+                    const bodyEl = element && element.closest ? element.closest('.block-body[data-block-id], .heading-inline-title[data-block-id]') : null;
                     if (!bodyEl) {
                         hideSnipPopover();
                         return;
@@ -2549,6 +2709,28 @@
                 updateOutput();
                 saveToStorage();
                 showToast(count ? `Selected ${count} heading${count > 1 ? 's' : ''}` : 'No headings found');
+            };
+
+            el.toggleAllSectionsBtn.onclick = () => {
+                const headingsWithChildren = state.blocks.filter(
+                    b => b.type === 'heading' && b.sectionRange && b.sectionRange[1] >= b.sectionRange[0]
+                );
+                if (state.typeFilter === 'heading') {
+                    const anyExpanded = headingsWithChildren.some(h => state.expandedInHeadings.has(h.id));
+                    if (anyExpanded) {
+                        state.expandedInHeadings.clear();
+                    } else {
+                        headingsWithChildren.forEach(h => state.expandedInHeadings.add(h.id));
+                    }
+                } else {
+                    const anyCollapsed = headingsWithChildren.some(h => state.collapsedSections.has(h.id));
+                    if (anyCollapsed) {
+                        state.collapsedSections.clear();
+                    } else {
+                        headingsWithChildren.forEach(h => state.collapsedSections.add(h.id));
+                    }
+                }
+                renderBlocks();
             };
 
             el.undoBtn.onclick = undoSelection;
