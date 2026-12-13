@@ -1297,17 +1297,6 @@
         .img-content.md-render th { background: var(--img-surface); }
         .img-content.md-render th, .img-content.md-render td { border-color: var(--img-border); }
 
-        .img-footer {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 10px 26px;
-            border-top: 1px solid var(--img-border);
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 11px;
-            color: var(--img-muted);
-        }
-
         /* Offscreen capture host */
         .capture-host {
             position: fixed;
@@ -1675,10 +1664,6 @@
                     <span class="lbl">Title:</span>
                     <input type="text" id="img-title-input" class="ctrl-input" placeholder="Optional header title">
                 </label>
-                <label class="toggle-label" title="Show line and word count footer">
-                    <input type="checkbox" id="img-footer-toggle">
-                    <span>Stats</span>
-                </label>
             </div>
             <div class="modal-body">
                 <div class="img-stage-scroll" id="img-stage-scroll">
@@ -1811,8 +1796,7 @@
                     frame: 'minimal',
                     mode: 'rendered',
                     font: 15,
-                    title: '',
-                    footer: false
+                    title: ''
                 }
             };
 
@@ -1857,7 +1841,6 @@
                 imgFont: document.getElementById('img-font'),
                 imgTransparentToggle: document.getElementById('img-transparent-toggle'),
                 imgTitleInput: document.getElementById('img-title-input'),
-                imgFooterToggle: document.getElementById('img-footer-toggle'),
                 clipsModal: document.getElementById('clips-modal'),
                 clipsList: document.getElementById('clips-list'),
                 clipsCount: document.getElementById('clips-count'),
@@ -3053,15 +3036,6 @@
                 }
                 card.appendChild(content);
 
-                if (opts.footer) {
-                    const words = markdownText.trim() ? markdownText.trim().split(/\s+/).length : 0;
-                    const lines = markdownText ? markdownText.split('\n').length : 0;
-                    const footer = document.createElement('div');
-                    footer.className = 'img-footer';
-                    footer.innerHTML = `<span></span><span>${lines} lines · ${words} words</span>`;
-                    card.appendChild(footer);
-                }
-
                 stage.appendChild(card);
                 return stage;
             }
@@ -3178,7 +3152,6 @@
                 el.imgMode.value = state.imageOpts.mode;
                 el.imgFont.value = String(state.imageOpts.font);
                 el.imgTitleInput.value = state.imageOpts.title;
-                el.imgFooterToggle.checked = !!state.imageOpts.footer;
                 el.imgModalStatus.textContent = 'Ready to export PNG (2× Retina)';
                 renderImagePreviewModal();
                 el.imageModal.classList.add('visible');
@@ -3644,12 +3617,6 @@
 
             el.imgTransparentToggle.onchange = () => {
                 state.imageOpts.transparent = el.imgTransparentToggle.checked;
-                renderImagePreviewModal();
-                saveToStorage();
-            };
-
-            el.imgFooterToggle.onchange = () => {
-                state.imageOpts.footer = el.imgFooterToggle.checked;
                 renderImagePreviewModal();
                 saveToStorage();
             };
