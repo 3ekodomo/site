@@ -22,6 +22,9 @@
     <link rel="stylesheet" id="hljs-theme" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 
+    <!-- html2canvas for Markdown-to-Image export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
     <style>
         :root {
             color-scheme: dark;
@@ -1038,7 +1041,7 @@
             left: 50%;
             transform: translateX(-50%) translateY(90px);
             opacity: 0;
-            z-index: 150;
+            z-index: 200;
             background: var(--panel-bg);
             border: 1px solid var(--border-strong);
             color: var(--text);
@@ -1056,6 +1059,306 @@
         .toast.visible {
             transform: translateX(-50%) translateY(0);
             opacity: 1;
+        }
+
+        /* Popover Menu (Cleanups) */
+        .popover-wrap {
+            position: relative;
+            display: inline-flex;
+        }
+        .popover-menu {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            z-index: 80;
+            min-width: 240px;
+            padding: 8px;
+            border-radius: 11px;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-strong);
+            box-shadow: var(--shadow);
+            display: none;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .popover-menu.visible { display: flex; }
+        .popover-menu label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 6px;
+            border-radius: 7px;
+            font-size: 12px;
+            cursor: pointer;
+            user-select: none;
+            color: var(--text);
+        }
+        .popover-menu label:hover { background: var(--surface); }
+        .popover-menu input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
+
+        /* Modals (Image Studio & Clips) */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 140;
+            background: rgba(5, 8, 15, 0.78);
+            backdrop-filter: blur(6px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal-overlay.visible { display: flex; }
+
+        .modal-dialog {
+            width: 100%;
+            max-width: 920px;
+            max-height: 92vh;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-strong);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .modal-dialog.narrow { max-width: 640px; }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface);
+        }
+        .modal-header h3 {
+            margin: 0;
+            font-size: 14.5px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .modal-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            background: var(--panel-bg);
+            flex-wrap: wrap;
+            font-size: 12px;
+        }
+        .ctrl-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .ctrl-group span.lbl { color: var(--muted); font-size: 11.5px; }
+        .ctrl-input {
+            background: var(--bg-color);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-family: inherit;
+            font-size: 11.5px;
+            outline: none;
+            width: 140px;
+        }
+        .ctrl-input:focus { border-color: var(--accent); }
+
+        .modal-body {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            padding: 18px;
+            background: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .modal-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 16px;
+            border-top: 1px solid var(--border);
+            background: var(--panel-bg);
+            flex-wrap: wrap;
+        }
+
+        /* Image Studio Export Card */
+        .img-stage-scroll {
+            max-width: 100%;
+            overflow-x: auto;
+            display: flex;
+            justify-content: center;
+            border-radius: 12px;
+        }
+        .img-stage-scroll.checker {
+            background-color: #1e293b;
+            background-image:
+                linear-gradient(45deg, rgba(255,255,255,0.08) 25%, transparent 25%),
+                linear-gradient(-45deg, rgba(255,255,255,0.08) 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.08) 75%),
+                linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.08) 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+        }
+
+        .img-export-stage {
+            padding: 32px;
+            border-radius: 16px;
+            transition: all 0.15s ease;
+            box-sizing: border-box;
+        }
+        .img-export-stage.frame-minimal { padding: 0; background: transparent !important; }
+        .img-export-stage.transparent-bg { background: transparent !important; }
+        .img-export-stage.bg-dark { background: linear-gradient(135deg, #0f172a, #1e1b4b); }
+        .img-export-stage.bg-black { background: #000000; }
+        .img-export-stage.bg-light { background: linear-gradient(135deg, #e2e8f0, #f1f5f9); }
+        .img-export-stage.bg-cream { background: linear-gradient(135deg, #f3ede2, #e7dfd1); }
+        .img-export-stage.bg-rose { background: linear-gradient(135deg, #881337, #4c1d95); }
+        .img-export-stage.bg-indigo { background: linear-gradient(135deg, #312e81, #0f766e); }
+
+        .img-card {
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .img-export-stage.frame-minimal .img-card { box-shadow: none; }
+        .img-card.card-transparent {
+            background: transparent !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+        }
+        .img-card.card-transparent.trans-dark-ink {
+            color: #f8fafc;
+            --img-muted: #cbd5e1;
+            --img-border: rgba(255, 255, 255, 0.22);
+            --img-surface: rgba(15, 23, 42, 0.62);
+            --img-code: rgba(15, 23, 42, 0.78);
+            --img-accent: #fb7185;
+        }
+        .img-card.card-transparent.trans-light-ink {
+            color: #0f172a;
+            --img-muted: #475569;
+            --img-border: rgba(15, 23, 42, 0.2);
+            --img-surface: rgba(241, 245, 249, 0.78);
+            --img-code: rgba(241, 245, 249, 0.88);
+            --img-accent: #e11d48;
+        }
+
+        .img-card.card-dark { background: #0f172a; color: #f1f5f9; --img-muted: #94a3b8; --img-border: #1e293b; --img-surface: #1e293b; --img-code: #090e1a; --img-accent: #f43f5e; }
+        .img-card.card-black { background: #09090b; color: #f4f4f5; --img-muted: #a1a1aa; --img-border: #27272a; --img-surface: #18181b; --img-code: #000000; --img-accent: #f43f5e; }
+        .img-card.card-light { background: #ffffff; color: #0f172a; border-color: #cbd5e1; --img-muted: #64748b; --img-border: #e2e8f0; --img-surface: #f1f5f9; --img-code: #f8fafc; --img-accent: #e11d48; }
+        .img-card.card-cream { background: #fdfbf7; color: #1c1917; border-color: #d6d3cd; --img-muted: #78716c; --img-border: #e7e5e4; --img-surface: #f5f5f4; --img-code: #f5f2eb; --img-accent: #be123c; }
+
+        .img-win-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 18px;
+            border-bottom: 1px solid var(--img-border);
+            background: rgba(127, 127, 127, 0.05);
+        }
+        .img-dots { display: flex; gap: 7px; align-items: center; }
+        .img-dot { width: 11px; height: 11px; border-radius: 50%; }
+        .img-win-title {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11.5px;
+            color: var(--img-muted);
+        }
+
+        .img-content {
+            padding: 22px 26px;
+            line-height: 1.65;
+        }
+        .img-content.raw-text {
+            font-family: 'JetBrains Mono', monospace;
+            white-space: pre-wrap;
+            word-break: break-word;
+            line-height: 1.6;
+        }
+        .img-content.md-render h1,
+        .img-content.md-render h2,
+        .img-content.md-render h3 { color: inherit; }
+        .img-content.md-render a { color: var(--img-accent); }
+        .img-content.md-render code { background: var(--img-surface); border-color: var(--img-border); color: inherit; }
+        .img-content.md-render pre { background: var(--img-code); border-color: var(--img-border); }
+        .img-content.md-render blockquote { background: var(--img-surface); border-left-color: var(--img-accent); color: var(--img-muted); }
+        .img-content.md-render th { background: var(--img-surface); }
+        .img-content.md-render th, .img-content.md-render td { border-color: var(--img-border); }
+
+        .img-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 26px;
+            border-top: 1px solid var(--img-border);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--img-muted);
+        }
+
+        /* Offscreen capture host */
+        .capture-host {
+            position: fixed;
+            left: -99999px;
+            top: 0;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        /* Clips Drawer List */
+        .clips-list {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .clip-item {
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .clip-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .clip-meta {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--muted);
+        }
+        .clip-preview {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--text);
+            background: var(--code-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 10px;
+            max-height: 110px;
+            overflow: hidden;
+            white-space: pre-wrap;
+            word-break: break-word;
         }
 
         /* Responsive Mobile Layout */
@@ -1090,9 +1393,12 @@
         </div>
 
         <div class="topbar-actions">
-            <button class="btn" id="paste-btn" title="Paste markdown from clipboard (Ctrl+Shift+V)">
+            <button class="btn" id="paste-btn" title="Paste markdown from clipboard (Ctrl+Shift+V). Hold Shift to append.">
                 <svg class="icon" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
                 <span>Paste</span>
+            </button>
+            <button class="btn" id="paste-append-btn" title="Append clipboard markdown to current source">
+                <span>+ Append</span>
             </button>
             <button class="btn" id="upload-btn" title="Load a .md or .txt file">
                 <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -1102,6 +1408,11 @@
             <button class="btn" id="sample-btn" title="Load sample markdown">
                 <svg class="icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                 <span>Sample</span>
+            </button>
+            <button class="btn" id="clips-btn" title="Recent extracted & copied clips">
+                <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <span>Clips</span>
+                <span class="tab-count" id="clips-count">0</span>
             </button>
             <button class="btn" id="clear-btn" title="Clear input and selections">
                 <svg class="icon" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
@@ -1240,6 +1551,15 @@
                         <option value="hr">Divider (---)</option>
                     </select>
                 </label>
+                <div class="popover-wrap">
+                    <button class="btn btn-sm" id="cleanups-btn" title="Cleanups & heading normalization">Cleanups ▾</button>
+                    <div class="popover-menu" id="cleanups-menu">
+                        <label><input type="checkbox" id="cln-promote-headings"> Promote top heading to H1</label>
+                        <label><input type="checkbox" id="cln-strip-citations"> Strip citations ([1], [^1], 【...】)</label>
+                        <label><input type="checkbox" id="cln-strip-links"> Remove link URLs (keep text)</label>
+                        <label><input type="checkbox" id="cln-strip-dividers"> Remove dividers (---)</label>
+                    </div>
+                </div>
                 <button class="btn btn-sm" id="reset-manual-edit-btn" style="display:none; margin-left:auto;" title="Discard manual edits and re-sync from selection">
                     Re-sync
                 </button>
@@ -1259,13 +1579,20 @@
                 <div class="export-buttons">
                     <button class="btn btn-primary" id="copy-md-btn" title="Copy extracted markdown (Ctrl+Shift+C)">
                         <svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                        <span>Copy Markdown</span>
+                        <span>Copy MD</span>
                     </button>
                     <button class="btn" id="copy-plain-btn" title="Copy clean plain text without markdown syntax">
-                        <span>Copy Plain</span>
+                        <span>Plain</span>
                     </button>
                     <button class="btn" id="copy-rich-btn" title="Copy formatted rich text for Docs / Notion / Email">
-                        <span>Copy Rich</span>
+                        <span>Rich</span>
+                    </button>
+                    <button class="btn" id="copy-img-btn" title="Render extracted markdown as PNG and copy image to clipboard">
+                        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        <span>Copy Image</span>
+                    </button>
+                    <button class="btn" id="open-img-modal-btn" title="Customize and download or copy markdown as an image">
+                        <span>Image Studio</span>
                     </button>
                 </div>
                 <button class="btn" id="download-btn" title="Download extracted markdown as .md file">
@@ -1283,6 +1610,117 @@
             <span>Keep Only Highlight</span>
         </button>
         <button class="btn btn-sm" id="snip-copy-btn">Copy</button>
+    </div>
+
+    <!-- Image Studio Modal -->
+    <div class="modal-overlay" id="image-modal" role="dialog" aria-modal="true" aria-labelledby="img-modal-title">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 id="img-modal-title">
+                    <svg class="icon" style="color:var(--accent);" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    <span>Markdown Image Studio</span>
+                </h3>
+                <button class="btn btn-icon btn-sm" id="img-modal-close" aria-label="Close">
+                    <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div class="modal-controls">
+                <label class="ctrl-group">
+                    <span class="lbl">Theme:</span>
+                    <select id="img-theme" class="select-mini">
+                        <option value="dark">Dark Slate</option>
+                        <option value="black">Pure Black</option>
+                        <option value="light">Light Paper</option>
+                        <option value="cream">Warm Cream</option>
+                        <option value="rose">Rose Gradient</option>
+                        <option value="indigo">Indigo Gradient</option>
+                    </select>
+                </label>
+                <label class="ctrl-group">
+                    <span class="lbl">Width:</span>
+                    <select id="img-width" class="select-mini">
+                        <option value="560">560px</option>
+                        <option value="720" selected>720px</option>
+                        <option value="900">900px</option>
+                    </select>
+                </label>
+                <label class="ctrl-group">
+                    <span class="lbl">Frame:</span>
+                    <select id="img-frame" class="select-mini">
+                        <option value="minimal" selected>Minimal</option>
+                        <option value="card">Card</option>
+                        <option value="window">Window</option>
+                    </select>
+                </label>
+                <label class="ctrl-group">
+                    <span class="lbl">View:</span>
+                    <select id="img-mode" class="select-mini">
+                        <option value="rendered">Rendered</option>
+                        <option value="raw">Raw MD</option>
+                    </select>
+                </label>
+                <label class="ctrl-group">
+                    <span class="lbl">Font:</span>
+                    <select id="img-font" class="select-mini">
+                        <option value="13">13px</option>
+                        <option value="15" selected>15px</option>
+                        <option value="17">17px</option>
+                    </select>
+                </label>
+                <label class="toggle-label" title="Export PNG with transparent background">
+                    <input type="checkbox" id="img-transparent-toggle">
+                    <span>Transparent</span>
+                </label>
+                <label class="ctrl-group">
+                    <span class="lbl">Title:</span>
+                    <input type="text" id="img-title-input" class="ctrl-input" placeholder="Optional header title">
+                </label>
+                <label class="toggle-label" title="Show line and word count footer">
+                    <input type="checkbox" id="img-footer-toggle">
+                    <span>Stats</span>
+                </label>
+            </div>
+            <div class="modal-body">
+                <div class="img-stage-scroll" id="img-stage-scroll">
+                    <div id="img-preview-stage"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <span class="mono-stat" id="img-modal-status">Ready to export PNG (2× Retina)</span>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button class="btn" id="img-download-btn">
+                        <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        <span>Download PNG</span>
+                    </button>
+                    <button class="btn btn-primary" id="img-copy-btn">
+                        <svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                        <span>Copy Image to Clipboard</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Clips Modal -->
+    <div class="modal-overlay" id="clips-modal" role="dialog" aria-modal="true" aria-labelledby="clips-modal-title">
+        <div class="modal-dialog narrow">
+            <div class="modal-header">
+                <h3 id="clips-modal-title">
+                    <svg class="icon" style="color:var(--accent);" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span>Recent Extracted Clips</span>
+                </h3>
+                <div style="display:flex;gap:6px;">
+                    <button class="btn btn-sm" id="clips-combine-btn" title="Combine all saved clips into Source">Combine All</button>
+                    <button class="btn btn-sm" id="clips-clear-btn">Clear</button>
+                    <button class="btn btn-icon btn-sm" id="clips-modal-close" aria-label="Close">
+                        <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="modal-body">
+                <div class="clips-list" id="clips-list"></div>
+            </div>
+        </div>
     </div>
 
     <!-- Drop Overlay -->
@@ -1303,6 +1741,7 @@
         (() => {
             const STORAGE_KEY = 'markproblem_state_v1';
             const THEME_KEY = 'markproblem_theme_v1';
+            const CLIPS_KEY = 'markproblem_clips_v1';
 
             // Configure marked + KaTeX safely
             const hasMarked = typeof window.marked !== 'undefined';
@@ -1356,7 +1795,25 @@
                 lastClickedBlockIndex: null,
                 manualOutputOverride: null,
                 undoStack: [],
-                activeSnip: null // { blockId, text }
+                activeSnip: null, // { blockId, text }
+                cleanups: {
+                    promoteHeadings: false,
+                    stripCitations: false,
+                    stripLinks: false,
+                    stripDividers: false
+                },
+                clips: [],
+                imageSourceMd: null, // null = use current output; string = single block / clip override
+                imageOpts: {
+                    theme: 'dark',
+                    transparent: false,
+                    width: 720,
+                    frame: 'minimal',
+                    mode: 'rendered',
+                    font: 15,
+                    title: '',
+                    footer: false
+                }
             };
 
             // Elements
@@ -1379,10 +1836,31 @@
                 outputStats: document.getElementById('output-stats'),
                 optParentHeadings: document.getElementById('opt-parent-headings'),
                 optSeparator: document.getElementById('opt-separator'),
+                cleanupsBtn: document.getElementById('cleanups-btn'),
+                cleanupsMenu: document.getElementById('cleanups-menu'),
+                clnPromoteHeadings: document.getElementById('cln-promote-headings'),
+                clnStripCitations: document.getElementById('cln-strip-citations'),
+                clnStripLinks: document.getElementById('cln-strip-links'),
+                clnStripDividers: document.getElementById('cln-strip-dividers'),
                 resetManualEditBtn: document.getElementById('reset-manual-edit-btn'),
                 snipPopover: document.getElementById('snip-popover'),
                 snipTrimBtn: document.getElementById('snip-trim-btn'),
                 snipCopyBtn: document.getElementById('snip-copy-btn'),
+                imageModal: document.getElementById('image-modal'),
+                imgStageScroll: document.getElementById('img-stage-scroll'),
+                imgPreviewStage: document.getElementById('img-preview-stage'),
+                imgModalStatus: document.getElementById('img-modal-status'),
+                imgTheme: document.getElementById('img-theme'),
+                imgWidth: document.getElementById('img-width'),
+                imgFrame: document.getElementById('img-frame'),
+                imgMode: document.getElementById('img-mode'),
+                imgFont: document.getElementById('img-font'),
+                imgTransparentToggle: document.getElementById('img-transparent-toggle'),
+                imgTitleInput: document.getElementById('img-title-input'),
+                imgFooterToggle: document.getElementById('img-footer-toggle'),
+                clipsModal: document.getElementById('clips-modal'),
+                clipsList: document.getElementById('clips-list'),
+                clipsCount: document.getElementById('clips-count'),
                 dropOverlay: document.getElementById('drop-overlay'),
                 fileInput: document.getElementById('file-input'),
                 toast: document.getElementById('toast'),
@@ -1796,6 +2274,73 @@
                 saveToStorage();
             }
 
+            function applyCleanups(md) {
+                if (!md) return '';
+                const c = state.cleanups;
+                if (!c.promoteHeadings && !c.stripCitations && !c.stripLinks && !c.stripDividers) {
+                    return md;
+                }
+
+                const lines = md.split('\n');
+                let inFence = false;
+                let fenceMarker = '';
+                let minDepth = 7;
+
+                if (c.promoteHeadings) {
+                    for (const line of lines) {
+                        const fm = line.match(/^\s*(```+|~~~+)/);
+                        if (fm) {
+                            if (!inFence) { inFence = true; fenceMarker = fm[1][0]; }
+                            else if (fm[1][0] === fenceMarker) { inFence = false; }
+                            continue;
+                        }
+                        if (!inFence) {
+                            const hm = line.match(/^(#{1,6})\s+/);
+                            if (hm) minDepth = Math.min(minDepth, hm[1].length);
+                        }
+                    }
+                }
+
+                const shift = (c.promoteHeadings && minDepth < 7) ? (minDepth - 1) : 0;
+                inFence = false;
+                fenceMarker = '';
+                const out = [];
+
+                for (let line of lines) {
+                    const fm = line.match(/^\s*(```+|~~~+)/);
+                    if (fm) {
+                        if (!inFence) { inFence = true; fenceMarker = fm[1][0]; }
+                        else if (fm[1][0] === fenceMarker) { inFence = false; }
+                        out.push(line);
+                        continue;
+                    }
+
+                    if (!inFence) {
+                        if (c.stripDividers && /^\s*(?:---+|===+|\*\*\*+|___+)\s*$/.test(line) && !/^=+$/.test(line.trim())) {
+                            continue;
+                        }
+                        if (shift > 0) {
+                            line = line.replace(/^(#{1,6})(\s+)/, (_, hashes, sp) => {
+                                const next = Math.max(1, hashes.length - shift);
+                                return '#'.repeat(next) + sp;
+                            });
+                        }
+                        if (c.stripCitations) {
+                            line = line
+                                .replace(/【[^】]+】/g, '')
+                                .replace(/\[\^[^\]]+\]/g, '')
+                                .replace(/\s*\[(?:\d+(?:\s*[,\-–]\s*\d+)*)\](?![(\[:])/g, '');
+                        }
+                        if (c.stripLinks) {
+                            line = line.replace(/(^|[^!])\[([^\]]+)\]\([^)\s]+(?:\s+"[^"]*")?\)/g, '$1$2');
+                        }
+                    }
+                    out.push(line);
+                }
+
+                return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+            }
+
             // Assemble Extracted Markdown
             function buildExtractedMarkdown() {
                 const sep = state.separator === 'single' ? '\n'
@@ -1834,7 +2379,7 @@
                     }
                 }
 
-                return pieces.join(sep);
+                return applyCleanups(pieces.join(sep));
             }
 
             // UI Rendering
@@ -2127,6 +2672,22 @@
                     headActions.appendChild(splitBtn);
                 }
 
+                // Export single block as image
+                const imgOneBtn = document.createElement('button');
+                imgOneBtn.className = 'btn btn-icon btn-sm';
+                imgOneBtn.title = 'Export this block as image (Shift+Click to copy PNG directly)';
+                imgOneBtn.innerHTML = '<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
+                imgOneBtn.onclick = async (ev) => {
+                    ev.stopPropagation();
+                    const content = getExtractedBlockMarkdown(block) || block.raw;
+                    if (ev.shiftKey) {
+                        await quickCopyMarkdownAsImage(content);
+                    } else {
+                        openImageModal(content);
+                    }
+                };
+                headActions.appendChild(imgOneBtn);
+
                 // 1-click copy single block
                 const copyOneBtn = document.createElement('button');
                 copyOneBtn.className = 'btn btn-icon btn-sm';
@@ -2136,6 +2697,7 @@
                     ev.stopPropagation();
                     const content = getExtractedBlockMarkdown(block) || block.raw;
                     await copyTextToClipboard(content);
+                    saveClip(content);
                     showToast('Block markdown copied');
                 };
                 headActions.appendChild(copyOneBtn);
@@ -2396,10 +2958,18 @@
                 }
 
                 const lines = md ? md.split('\n').length : 0;
+                const words = md ? md.trim().split(/\s+/).filter(Boolean).length : 0;
                 const chars = md.length;
-                el.outputStats.textContent = `${lines}L · ${chars.toLocaleString()} chars`;
+                const estTokens = Math.ceil(chars / 4);
+                el.outputStats.textContent = `${lines}L · ${words}w · ${chars.toLocaleString()}c · ~${estTokens}t`;
                 el.mobLinesCount.textContent = `${lines}L`;
                 updatePickerCounters();
+            }
+
+            function getActiveOutputMarkdown() {
+                return state.manualOutputOverride !== null
+                    ? state.manualOutputOverride
+                    : buildExtractedMarkdown();
             }
 
             // Clipboard Utilities
@@ -2435,6 +3005,280 @@
                     } catch (_) {}
                 }
                 return copyTextToClipboard(plain);
+            }
+
+            // Image Export Engine (Markdown -> Styled PNG -> Clipboard or Download)
+            function getThemeClasses(themeName) {
+                if (themeName === 'black') return { stage: 'bg-black', card: 'card-black' };
+                if (themeName === 'light') return { stage: 'bg-light', card: 'card-light' };
+                if (themeName === 'cream') return { stage: 'bg-cream', card: 'card-cream' };
+                if (themeName === 'rose') return { stage: 'bg-rose', card: 'card-dark' };
+                if (themeName === 'indigo') return { stage: 'bg-indigo', card: 'card-dark' };
+                return { stage: 'bg-dark', card: 'card-dark' };
+            }
+
+            function buildImageStageDom(markdownText, opts) {
+                const cls = getThemeClasses(opts.theme);
+                const isLightText = opts.theme !== 'light' && opts.theme !== 'cream';
+                const stage = document.createElement('div');
+                stage.className = `img-export-stage ${opts.transparent ? 'transparent-bg' : cls.stage} ${opts.frame === 'minimal' ? 'frame-minimal' : ''}`;
+                stage.style.width = `${opts.width}px`;
+
+                const card = document.createElement('div');
+                card.className = `img-card ${opts.transparent ? `card-transparent ${isLightText ? 'trans-dark-ink' : 'trans-light-ink'}` : cls.card}`;
+
+                if (opts.frame === 'window') {
+                    const winBar = document.createElement('div');
+                    winBar.className = 'img-win-bar';
+                    const dots = document.createElement('div');
+                    dots.className = 'img-dots';
+                    dots.innerHTML = '<span class="img-dot" style="background:#ff5f56"></span><span class="img-dot" style="background:#ffbd2e"></span><span class="img-dot" style="background:#27c93f"></span>';
+                    const titleEl = document.createElement('span');
+                    titleEl.className = 'img-win-title';
+                    titleEl.textContent = opts.title || '';
+                    winBar.appendChild(dots);
+                    winBar.appendChild(titleEl);
+                    card.appendChild(winBar);
+                }
+
+                const content = document.createElement('div');
+                content.style.fontSize = `${opts.font}px`;
+                if (opts.mode === 'raw') {
+                    content.className = 'img-content raw-text';
+                    content.textContent = markdownText;
+                } else {
+                    content.className = 'img-content md-render';
+                    content.innerHTML = renderMarkdownStringToHtml(markdownText);
+                    highlightCodeInside(content);
+                }
+                card.appendChild(content);
+
+                if (opts.footer) {
+                    const words = markdownText.trim() ? markdownText.trim().split(/\s+/).length : 0;
+                    const lines = markdownText ? markdownText.split('\n').length : 0;
+                    const footer = document.createElement('div');
+                    footer.className = 'img-footer';
+                    footer.innerHTML = `<span></span><span>${lines} lines · ${words} words</span>`;
+                    card.appendChild(footer);
+                }
+
+                stage.appendChild(card);
+                return stage;
+            }
+
+            function renderImagePreviewModal() {
+                const md = state.imageSourceMd !== null ? state.imageSourceMd : getActiveOutputMarkdown();
+                el.imgPreviewStage.innerHTML = '';
+                el.imgStageScroll.classList.toggle('checker', !!state.imageOpts.transparent);
+                if (!md) {
+                    el.imgPreviewStage.innerHTML = '<div style="padding:32px;color:var(--muted);">Nothing selected to render as an image.</div>';
+                    return;
+                }
+                const stage = buildImageStageDom(md, state.imageOpts);
+                el.imgPreviewStage.appendChild(stage);
+            }
+
+            function fallbackRenderTextCanvas(markdownText, opts) {
+                const canvas = document.createElement('canvas');
+                const scale = 2;
+                const width = opts.width || 720;
+                const pad = 28;
+                const lineH = Math.round((opts.font || 15) * 1.55);
+                const ctx = canvas.getContext('2d');
+                ctx.font = `${opts.font || 15}px "JetBrains Mono", monospace`;
+
+                const wrappedLines = [];
+                const maxTextW = width - pad * 2;
+                for (const rawLine of markdownText.split('\n')) {
+                    if (!rawLine) { wrappedLines.push(''); continue; }
+                    let cur = '';
+                    for (const ch of rawLine) {
+                        if (ctx.measureText(cur + ch).width > maxTextW) {
+                            wrappedLines.push(cur);
+                            cur = ch;
+                        } else {
+                            cur += ch;
+                        }
+                    }
+                    wrappedLines.push(cur);
+                }
+
+                const height = Math.max(140, pad * 2 + wrappedLines.length * lineH);
+                canvas.width = width * scale;
+                canvas.height = height * scale;
+                ctx.scale(scale, scale);
+
+                const isLight = opts.theme === 'light' || opts.theme === 'cream';
+                if (!opts.transparent) {
+                    ctx.fillStyle = isLight ? '#ffffff' : '#0f172a';
+                    ctx.fillRect(0, 0, width, height);
+                }
+                ctx.fillStyle = isLight ? '#0f172a' : '#f1f5f9';
+                ctx.font = `${opts.font || 15}px "JetBrains Mono", monospace`;
+                wrappedLines.forEach((ln, idx) => {
+                    ctx.fillText(ln, pad, pad + (idx + 0.85) * lineH);
+                });
+                return canvas;
+            }
+
+            async function renderMarkdownToPngBlob(markdownText, opts) {
+                if (typeof window.html2canvas === 'function') {
+                    const host = document.createElement('div');
+                    host.className = 'capture-host';
+                    const stage = buildImageStageDom(markdownText, opts);
+                    host.appendChild(stage);
+                    document.body.appendChild(host);
+                    try {
+                        const canvas = await window.html2canvas(stage, {
+                            scale: 2,
+                            backgroundColor: null,
+                            useCORS: true,
+                            logging: false
+                        });
+                        return await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+                    } finally {
+                        document.body.removeChild(host);
+                    }
+                }
+                const fallbackCanvas = fallbackRenderTextCanvas(markdownText, opts);
+                return await new Promise((resolve) => fallbackCanvas.toBlob(resolve, 'image/png'));
+            }
+
+            async function copyPngBlobToClipboard(blob) {
+                if (!blob) throw new Error('Image generation failed');
+                if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                    return true;
+                }
+                throw new Error('Clipboard image copy is unsupported in this browser context');
+            }
+
+            async function quickCopyMarkdownAsImage(markdownText) {
+                if (!markdownText) return showToast('Select some parts first');
+                showToast('Rendering image...');
+                try {
+                    const blob = await renderMarkdownToPngBlob(markdownText, state.imageOpts);
+                    await copyPngBlobToClipboard(blob);
+                    saveClip(markdownText);
+                    showToast('Image copied to clipboard!');
+                } catch (err) {
+                    openImageModal(markdownText);
+                    showToast('Click Download PNG if browser blocks clipboard images');
+                }
+            }
+
+            function openImageModal(overrideMd = null) {
+                const md = overrideMd !== null ? overrideMd : getActiveOutputMarkdown();
+                if (!md) return showToast('Select some parts first');
+                state.imageSourceMd = overrideMd;
+                el.imgTheme.value = state.imageOpts.theme;
+                el.imgTransparentToggle.checked = !!state.imageOpts.transparent;
+                el.imgWidth.value = String(state.imageOpts.width);
+                el.imgFrame.value = state.imageOpts.frame;
+                el.imgMode.value = state.imageOpts.mode;
+                el.imgFont.value = String(state.imageOpts.font);
+                el.imgTitleInput.value = state.imageOpts.title;
+                el.imgFooterToggle.checked = !!state.imageOpts.footer;
+                el.imgModalStatus.textContent = 'Ready to export PNG (2× Retina)';
+                renderImagePreviewModal();
+                el.imageModal.classList.add('visible');
+            }
+
+            // Recent Clips History
+            function updateClipsBadge() {
+                el.clipsCount.textContent = String(state.clips.length);
+            }
+
+            function saveClip(md) {
+                const clean = (md || '').trim();
+                if (!clean) return;
+                if (state.clips.length && state.clips[0].text === clean) return;
+                state.clips.unshift({
+                    id: Date.now(),
+                    text: clean,
+                    createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                });
+                if (state.clips.length > 15) state.clips.length = 15;
+                updateClipsBadge();
+                try { localStorage.setItem(CLIPS_KEY, JSON.stringify(state.clips)); } catch (_) {}
+            }
+
+            function renderClipsModal() {
+                el.clipsList.innerHTML = '';
+                if (!state.clips.length) {
+                    el.clipsList.innerHTML = '<div style="text-align:center;color:var(--muted);padding:28px;font-size:13px;">No saved clips yet.<br>Whenever you copy or export extracted markdown, it appears here so you never lose previous snippets.</div>';
+                    return;
+                }
+
+                state.clips.forEach((clip, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'clip-item';
+
+                    const head = document.createElement('div');
+                    head.className = 'clip-head';
+                    const lines = clip.text.split('\n').length;
+                    const meta = document.createElement('span');
+                    meta.className = 'clip-meta';
+                    meta.textContent = `${clip.createdAt} · ${lines} lines · ${clip.text.length} chars`;
+
+                    const btns = document.createElement('div');
+                    btns.style.display = 'flex';
+                    btns.style.gap = '6px';
+                    btns.style.flexWrap = 'wrap';
+
+                    const copyBtn = document.createElement('button');
+                    copyBtn.className = 'btn btn-sm btn-primary';
+                    copyBtn.textContent = 'Copy';
+                    copyBtn.onclick = async () => {
+                        await copyTextToClipboard(clip.text);
+                        showToast('Clip copied!');
+                    };
+
+                    const imgBtn = document.createElement('button');
+                    imgBtn.className = 'btn btn-sm';
+                    imgBtn.textContent = 'Image';
+                    imgBtn.onclick = () => {
+                        el.clipsModal.classList.remove('visible');
+                        openImageModal(clip.text);
+                    };
+
+                    const loadBtn = document.createElement('button');
+                    loadBtn.className = 'btn btn-sm';
+                    loadBtn.textContent = 'Load in Source';
+                    loadBtn.onclick = () => {
+                        state.source = clip.text;
+                        el.sourceInput.value = clip.text;
+                        parseSource(false);
+                        el.clipsModal.classList.remove('visible');
+                        showToast('Clip loaded into Source');
+                    };
+
+                    const delBtn = document.createElement('button');
+                    delBtn.className = 'btn btn-sm btn-ghost';
+                    delBtn.textContent = '×';
+                    delBtn.title = 'Delete clip';
+                    delBtn.onclick = () => {
+                        state.clips.splice(idx, 1);
+                        updateClipsBadge();
+                        try { localStorage.setItem(CLIPS_KEY, JSON.stringify(state.clips)); } catch (_) {}
+                        renderClipsModal();
+                    };
+
+                    btns.appendChild(copyBtn);
+                    btns.appendChild(imgBtn);
+                    btns.appendChild(loadBtn);
+                    btns.appendChild(delBtn);
+                    head.appendChild(meta);
+                    head.appendChild(btns);
+
+                    const prev = document.createElement('div');
+                    prev.className = 'clip-preview';
+                    prev.textContent = clip.text.slice(0, 500) + (clip.text.length > 500 ? '\n…' : '');
+
+                    card.appendChild(head);
+                    card.appendChild(prev);
+                    el.clipsList.appendChild(card);
+                });
             }
 
             // Floating Highlight-to-Trim Popover inside Blocks
@@ -2750,31 +3594,166 @@
                 saveToStorage();
             };
 
+            // Cleanups Popover
+            el.cleanupsBtn.onclick = (e) => {
+                e.stopPropagation();
+                el.cleanupsMenu.classList.toggle('visible');
+            };
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.popover-wrap')) {
+                    el.cleanupsMenu.classList.remove('visible');
+                }
+            });
+
+            function syncCleanupsIndicator() {
+                const activeCount = Object.values(state.cleanups).filter(Boolean).length;
+                el.cleanupsBtn.classList.toggle('active', activeCount > 0);
+                el.cleanupsBtn.textContent = activeCount ? `Cleanups (${activeCount}) ▾` : 'Cleanups ▾';
+            }
+
+            [
+                [el.clnPromoteHeadings, 'promoteHeadings'],
+                [el.clnStripCitations, 'stripCitations'],
+                [el.clnStripLinks, 'stripLinks'],
+                [el.clnStripDividers, 'stripDividers']
+            ].forEach(([checkbox, key]) => {
+                checkbox.onchange = () => {
+                    state.cleanups[key] = checkbox.checked;
+                    state.manualOutputOverride = null;
+                    syncCleanupsIndicator();
+                    updateOutput();
+                    saveToStorage();
+                };
+            });
+
+            // Image Studio Events
+            [
+                [el.imgTheme, 'theme', v => v],
+                [el.imgWidth, 'width', v => Number(v)],
+                [el.imgFrame, 'frame', v => v],
+                [el.imgMode, 'mode', v => v],
+                [el.imgFont, 'font', v => Number(v)],
+                [el.imgTitleInput, 'title', v => v]
+            ].forEach(([inputEl, key, parseFn]) => {
+                inputEl.addEventListener('input', () => {
+                    state.imageOpts[key] = parseFn(inputEl.value);
+                    renderImagePreviewModal();
+                    saveToStorage();
+                });
+            });
+
+            el.imgTransparentToggle.onchange = () => {
+                state.imageOpts.transparent = el.imgTransparentToggle.checked;
+                renderImagePreviewModal();
+                saveToStorage();
+            };
+
+            el.imgFooterToggle.onchange = () => {
+                state.imageOpts.footer = el.imgFooterToggle.checked;
+                renderImagePreviewModal();
+                saveToStorage();
+            };
+
+            document.getElementById('img-modal-close').onclick = () => el.imageModal.classList.remove('visible');
+            el.imageModal.onclick = (e) => { if (e.target === el.imageModal) el.imageModal.classList.remove('visible'); };
+
+            document.getElementById('img-copy-btn').onclick = async () => {
+                const md = state.imageSourceMd !== null ? state.imageSourceMd : getActiveOutputMarkdown();
+                if (!md) return;
+                el.imgModalStatus.textContent = 'Rendering PNG...';
+                try {
+                    const blob = await renderMarkdownToPngBlob(md, state.imageOpts);
+                    await copyPngBlobToClipboard(blob);
+                    saveClip(md);
+                    el.imgModalStatus.textContent = 'Copied PNG to clipboard!';
+                    showToast('Image copied to clipboard!');
+                } catch (err) {
+                    el.imgModalStatus.textContent = 'Clipboard image copy blocked — use Download PNG';
+                    showToast('Use Download PNG if browser blocks clipboard image');
+                }
+            };
+
+            document.getElementById('img-download-btn').onclick = async () => {
+                const md = state.imageSourceMd !== null ? state.imageSourceMd : getActiveOutputMarkdown();
+                if (!md) return;
+                el.imgModalStatus.textContent = 'Rendering PNG...';
+                try {
+                    const blob = await renderMarkdownToPngBlob(md, state.imageOpts);
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'markdown.png';
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    saveClip(md);
+                    el.imgModalStatus.textContent = 'Downloaded markdown.png';
+                    showToast('Downloaded PNG!');
+                } catch (err) {
+                    el.imgModalStatus.textContent = 'Could not generate PNG';
+                    showToast('Image export failed');
+                }
+            };
+
+            // Clips Modal Events
+            document.getElementById('clips-btn').onclick = () => {
+                renderClipsModal();
+                el.clipsModal.classList.add('visible');
+            };
+            document.getElementById('clips-modal-close').onclick = () => el.clipsModal.classList.remove('visible');
+            el.clipsModal.onclick = (e) => { if (e.target === el.clipsModal) el.clipsModal.classList.remove('visible'); };
+            document.getElementById('clips-clear-btn').onclick = () => {
+                state.clips = [];
+                updateClipsBadge();
+                try { localStorage.removeItem(CLIPS_KEY); } catch (_) {}
+                renderClipsModal();
+                showToast('Clips cleared');
+            };
+            document.getElementById('clips-combine-btn').onclick = () => {
+                if (!state.clips.length) return showToast('No clips to combine');
+                const combined = [...state.clips].reverse().map(c => c.text).join('\n\n---\n\n');
+                state.source = combined;
+                el.sourceInput.value = combined;
+                parseSource(false);
+                el.clipsModal.classList.remove('visible');
+                showToast(`Combined ${state.clips.length} clips into Source`);
+            };
+
             // Export Actions
             document.getElementById('copy-md-btn').onclick = async () => {
-                const md = state.manualOutputOverride !== null ? state.manualOutputOverride : buildExtractedMarkdown();
+                const md = getActiveOutputMarkdown();
                 if (!md) return showToast('Select some parts first');
                 await copyTextToClipboard(md);
+                saveClip(md);
                 showToast('Extracted markdown copied!');
             };
 
             document.getElementById('copy-plain-btn').onclick = async () => {
-                const md = state.manualOutputOverride !== null ? state.manualOutputOverride : buildExtractedMarkdown();
+                const md = getActiveOutputMarkdown();
                 if (!md) return showToast('Select some parts first');
                 const plain = htmlToPlainText(renderMarkdownStringToHtml(md));
                 await copyTextToClipboard(plain);
+                saveClip(md);
                 showToast('Plain text copied!');
             };
 
             document.getElementById('copy-rich-btn').onclick = async () => {
-                const md = state.manualOutputOverride !== null ? state.manualOutputOverride : buildExtractedMarkdown();
+                const md = getActiveOutputMarkdown();
                 if (!md) return showToast('Select some parts first');
                 await copyRichTextToClipboard(md);
+                saveClip(md);
                 showToast('Rich text copied!');
             };
 
+            document.getElementById('copy-img-btn').onclick = async () => {
+                await quickCopyMarkdownAsImage(getActiveOutputMarkdown());
+            };
+
+            document.getElementById('open-img-modal-btn').onclick = () => {
+                openImageModal(null);
+            };
+
             document.getElementById('download-btn').onclick = () => {
-                const md = state.manualOutputOverride !== null ? state.manualOutputOverride : buildExtractedMarkdown();
+                const md = getActiveOutputMarkdown();
                 if (!md) return showToast('Select some parts first');
                 const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
                 const url = URL.createObjectURL(blob);
@@ -2783,23 +3762,34 @@
                 a.download = 'extracted-markdown.md';
                 a.click();
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
+                saveClip(md);
                 showToast('Downloaded extracted-markdown.md');
             };
 
-            // Topbar Paste / Upload / Clear / Sample
-            document.getElementById('paste-btn').onclick = async () => {
+            // Topbar Paste / Append / Upload / Clear / Sample
+            async function pasteFromClipboard(append = false) {
                 try {
                     const text = await navigator.clipboard.readText();
                     if (!text) return showToast('Clipboard is empty');
-                    state.source = text;
-                    el.sourceInput.value = text;
-                    parseSource(false);
-                    showToast(`Loaded ${state.blocks.length} markdown blocks`);
+                    if (append && state.source.trim()) {
+                        state.source = state.source.replace(/\n+$/, '') + '\n\n' + text;
+                        el.sourceInput.value = state.source;
+                        parseSource(true);
+                        showToast(`Appended clipboard (${state.blocks.length} total blocks)`);
+                    } else {
+                        state.source = text;
+                        el.sourceInput.value = text;
+                        parseSource(false);
+                        showToast(`Loaded ${state.blocks.length} markdown blocks`);
+                    }
                 } catch (_) {
                     el.sourceInput.focus();
                     showToast('Press Ctrl+V in Source box to paste');
                 }
-            };
+            }
+
+            document.getElementById('paste-btn').onclick = (e) => pasteFromClipboard(e.shiftKey);
+            document.getElementById('paste-append-btn').onclick = () => pasteFromClipboard(true);
 
             document.getElementById('upload-btn').onclick = () => el.fileInput.click();
             el.fileInput.onchange = async (e) => {
@@ -2917,6 +3907,9 @@ export async function fetchWithRetry(url, options, maxTries = 3) {
                     el.blockSearch.focus();
                 } else if (e.key === 'Escape') {
                     hideSnipPopover();
+                    el.cleanupsMenu.classList.remove('visible');
+                    el.imageModal.classList.remove('visible');
+                    el.clipsModal.classList.remove('visible');
                     if (document.activeElement === el.blockSearch && el.blockSearch.value) {
                         el.searchClearBtn.click();
                     }
@@ -2965,6 +3958,8 @@ export async function fetchWithRetry(url, options, maxTries = 3) {
                         source: state.source,
                         includeParentHeadings: state.includeParentHeadings,
                         separator: state.separator,
+                        cleanups: state.cleanups,
+                        imageOpts: state.imageOpts,
                         selectedBlocks: [...state.selectedBlocks],
                         splitOpen: [...state.splitOpen],
                         selectedSubItems: [...state.selectedSubItems.entries()].map(([k, v]) => [k, [...v]]),
@@ -2980,6 +3975,12 @@ export async function fetchWithRetry(url, options, maxTries = 3) {
                 applyTheme(themes[themeIdx]);
 
                 try {
+                    const savedClips = JSON.parse(localStorage.getItem(CLIPS_KEY) || '[]');
+                    if (Array.isArray(savedClips)) state.clips = savedClips;
+                } catch (_) {}
+                updateClipsBadge();
+
+                try {
                     const raw = localStorage.getItem(STORAGE_KEY);
                     if (!raw) {
                         parseSource(false);
@@ -2992,6 +3993,17 @@ export async function fetchWithRetry(url, options, maxTries = 3) {
                     el.optParentHeadings.checked = state.includeParentHeadings;
                     state.separator = data.separator || 'blank';
                     el.optSeparator.value = state.separator;
+                    if (data.cleanups) {
+                        Object.assign(state.cleanups, data.cleanups);
+                        el.clnPromoteHeadings.checked = !!state.cleanups.promoteHeadings;
+                        el.clnStripCitations.checked = !!state.cleanups.stripCitations;
+                        el.clnStripLinks.checked = !!state.cleanups.stripLinks;
+                        el.clnStripDividers.checked = !!state.cleanups.stripDividers;
+                        syncCleanupsIndicator();
+                    }
+                    if (data.imageOpts) {
+                        Object.assign(state.imageOpts, data.imageOpts);
+                    }
 
                     parseSource(false);
 
