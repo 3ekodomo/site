@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Devanagari Markdown Beautifier</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Marked.js for Rendered Markdown Preview -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <!-- Google Fonts: Inter, JetBrains Mono, Noto Sans Devanagari & Noto Serif Devanagari -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Serif+Devanagari:wght@500;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans Devanagari', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Noto Sans Devanagari', 'monospace'],
+                        devanagari: ['Noto Sans Devanagari', 'sans-serif'],
+                        serifDevanagari: ['Noto Serif Devanagari', 'serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom subtle scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.6);
+        }
+
+        /* Markdown Preview Typography */
+        .markdown-preview p {
+            margin-bottom: 1rem;
+            line-height: 1.85;
+        }
+        .markdown-preview strong {
+            font-weight: 700;
+            font-family: 'Noto Serif Devanagari', 'Noto Sans Devanagari', serif;
+            color: #d97706; /* Amber 600 */
+        }
+        .dark .markdown-preview strong {
+            color: #fbbf24; /* Amber 400 */
+        }
+        .markdown-preview em {
+            font-style: italic;
+        }
+        .markdown-preview h1, .markdown-preview h2, .markdown-preview h3 {
+            font-weight: 700;
+            margin-top: 1.25rem;
+            margin-bottom: 0.75rem;
+        }
+        .markdown-preview h1 { font-size: 1.5rem; }
+        .markdown-preview h2 { font-size: 1.25rem; }
+        .markdown-preview h3 { font-size: 1.125rem; }
+        .markdown-preview ul {
+            list-style-type: disc;
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+        }
+        .markdown-preview li {
+            margin-bottom: 0.35rem;
+            line-height: 1.75;
+        }
+        .markdown-preview code {
+            font-family: 'JetBrains Mono', monospace;
+            background: rgba(156, 163, 175, 0.2);
+            padding: 0.15rem 0.35rem;
+            border-radius: 0.25rem;
+            font-size: 0.875em;
+        }
+        .markdown-preview pre {
+            background: rgba(17, 24, 39, 0.95);
+            color: #f3f4f6;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            margin-bottom: 1rem;
+        }
+        .markdown-preview pre code {
+            background: transparent;
+            padding: 0;
+        }
+        .markdown-preview blockquote {
+            border-left: 4px solid #f59e0b;
+            background: rgba(245, 158, 11, 0.06);
+            padding: 0.65rem 1rem;
+            border-radius: 0 0.5rem 0.5rem 0;
+            margin-bottom: 1rem;
+        }
+        .dark .markdown-preview blockquote {
+            background: rgba(251, 191, 36, 0.08);
+        }
+        .markdown-preview blockquote p:last-child {
+            margin-bottom: 0;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col font-sans transition-colors duration-200">
+
+    <!-- Hidden File Input for .md/.txt Import -->
+    <input type="file" id="fileImportInput" accept=".md,.markdown,.txt" class="hidden">
+
+    <!-- Header -->
+    <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-20 shadow-sm">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+            <!-- Brand / Title -->
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center font-serifDevanagari font-bold text-lg sm:text-xl shadow-md shadow-amber-500/20 select-none">
+                    अ
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-sm sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 truncate">
+                        <span class="truncate">Devanagari Beautifier</span>
+                        <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+                            Pro Studio
+                        </span>
+                    </h1>
+                    <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
+                        Smart Markdown &amp; Shloka formatter
+                    </p>
+                </div>
+            </div>
+
+            <!-- Primary Action Bar -->
+            <div class="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto justify-between sm:justify-end">
+                <!-- Preset Samples Dropdown -->
+                <div class="relative flex-1 sm:flex-initial">
+                    <select id="sampleSelect" aria-label="Load Sample Template" class="w-full sm:w-auto appearance-none bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-medium pl-3 pr-8 min-h-[40px] sm:min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500/40 cursor-pointer">
+                        <option value="" disabled selected>Samples...</option>
+                        <option value="mixed">1. Mixed Sanskrit &amp; Meaning</option>
+                        <option value="shloka">2. Multi-line Shloka &amp; Anvaya</option>
+                        <option value="notes">3. Bilingual Study Notes</option>
+                    </select>
+                    <svg class="w-4 h-4 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </div>
+
+                <!-- Settings Drawer Toggle -->
+                <button id="toggleSettingsBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] sm:min-h-[38px] rounded-xl text-xs sm:text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+                    <svg class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                    </svg>
+                    <span>Rules</span>
+                </button>
+
+                <!-- Live Auto-Format Toggle -->
+                <label class="inline-flex items-center gap-2 cursor-pointer bg-slate-100 dark:bg-slate-800 px-2.5 sm:px-3 min-h-[40px] sm:min-h-[38px] rounded-xl border border-slate-200 dark:border-slate-700 select-none" title="Automatically format as you type">
+                    <input type="checkbox" id="autoFormatToggle" checked class="sr-only peer">
+                    <div class="relative w-8 h-4 bg-slate-300 dark:bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-amber-500"></div>
+                    <span class="text-xs font-medium text-slate-700 dark:text-slate-200">Live</span>
+                </label>
+
+                <!-- Manual Beautify Button -->
+                <button id="beautifyBtn" type="button" title="Beautify Now (Ctrl/Cmd + Enter)" class="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 min-h-[40px] sm:min-h-[38px] rounded-xl text-xs sm:text-sm font-semibold text-white bg-amber-600 hover:bg-amber-500 active:bg-amber-700 shadow-sm transition-all cursor-pointer">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                    <span class="hidden xs:inline sm:inline">Beautify</span>
+                </button>
+
+                <!-- Dark/Light Theme Toggle -->
+                <button id="themeToggleBtn" type="button" aria-label="Toggle Dark/Light Theme" title="Toggle Theme" class="inline-flex items-center justify-center w-10 h-10 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+                    <!-- Sun icon (shown in dark mode) -->
+                    <svg id="sunIcon" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                    <!-- Moon icon (shown in light mode) -->
+                    <svg id="moonIcon" class="w-4 h-4 block dark:hidden text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Collapsible Formatting Rules & Quick Utilities Panel (Collapsed by default on mobile) -->
+        <div id="settingsPanel" class="hidden sm:block border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900/95">
+            <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-3.5 flex flex-col gap-3">
+                
+                <!-- Row 1: Formatting Rules Checkboxes -->
+                <div class="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
+                    <!-- Bold Mode -->
+                    <label class="flex items-center gap-2.5 p-2.5 sm:p-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 cursor-pointer hover:border-amber-400 dark:hover:border-amber-500/50 transition-colors select-none">
+                        <input type="checkbox" id="optBold" checked class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 accent-amber-600">
+                        <div class="text-xs">
+                            <div class="font-semibold text-slate-800 dark:text-slate-100">Bold (**...**)</div>
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400">Devanagari runs</div>
+                        </div>
+                    </label>
+
+                    <!-- Italic Mode -->
+                    <label class="flex items-center gap-2.5 p-2.5 sm:p-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 cursor-pointer hover:border-amber-400 dark:hover:border-amber-500/50 transition-colors select-none">
+                        <input type="checkbox" id="optItalic" class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 accent-amber-600">
+                        <div class="text-xs">
+                            <div class="font-semibold text-slate-800 dark:text-slate-100">Italic (*...*)</div>
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400">Combine → ***</div>
+                        </div>
+                    </label>
+
+                    <!-- Blockquote Shlokas -->
+                    <label class="flex items-center gap-2.5 p-2.5 sm:p-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 cursor-pointer hover:border-amber-400 dark:hover:border-amber-500/50 transition-colors select-none">
+                        <input type="checkbox" id="optBlockquote" class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 accent-amber-600">
+                        <div class="text-xs">
+                            <div class="font-semibold text-slate-800 dark:text-slate-100">Shloka Quote (&gt;)</div>
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400">Lines with । / ॥</div>
+                        </div>
+                    </label>
+
+                    <!-- Devanagari Numerals -->
+                    <label class="flex items-center gap-2.5 p-2.5 sm:p-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 cursor-pointer hover:border-amber-400 dark:hover:border-amber-500/50 transition-colors select-none">
+                        <input type="checkbox" id="optNumerals" class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 accent-amber-600">
+                        <div class="text-xs">
+                            <div class="font-semibold text-slate-800 dark:text-slate-100">Numerals (०-९)</div>
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400">Convert 0-9 inline</div>
+                        </div>
+                    </label>
+
+                    <!-- Danda Spacing Cleanup -->
+                    <label class="flex items-center gap-2.5 p-2.5 sm:p-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 cursor-pointer hover:border-amber-400 dark:hover:border-amber-500/50 transition-colors select-none">
+                        <input type="checkbox" id="optDandaCleanup" checked class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 accent-amber-600">
+                        <div class="text-xs">
+                            <div class="font-semibold text-slate-800 dark:text-slate-100">Danda Cleanup</div>
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400">Clean space before &#x0965;</div>
+                        </div>
+                    </label>
+
+                    <!-- Skip Headings & Code -->
+                    <label class="flex items-center gap-2.5 p-2.5 sm:p-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 cursor-pointer hover:border-amber-400 dark:hover:border-amber-500/50 transition-colors select-none">
+                        <input type="checkbox" id="optSkipHeadings" checked class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500 accent-amber-600">
+                        <div class="text-xs">
+                            <div class="font-semibold text-slate-800 dark:text-slate-100">Skip # Headings</div>
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400">&amp; `code` / **bold**</div>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- Row 2: Quick Text Utilities & File I/O -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <span class="hidden sm:inline text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Utilities:</span>
+                        <button id="shlokaBreaksBtn" type="button" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 min-h-[38px] sm:min-h-[32px] rounded-xl text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-amber-50 dark:hover:bg-amber-950/30 hover:text-amber-700 dark:hover:text-amber-300 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+                            <span>Shloka Breaks (। / ॥)</span>
+                        </button>
+                        <button id="stripFormattingBtn" type="button" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 min-h-[38px] sm:min-h-[32px] rounded-xl text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-700 dark:hover:text-rose-300 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+                            <span>Strip Markdown</span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-2 w-full sm:w-auto">
+                        <button id="importFileBtn" type="button" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 min-h-[38px] sm:min-h-[32px] rounded-xl text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+                            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                            </svg>
+                            <span>Import .md/.txt</span>
+                        </button>
+                        <button id="exportFileBtn" type="button" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 min-h-[38px] sm:min-h-[32px] rounded-xl text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+                            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
+                            <span>Download .md</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5 flex flex-col gap-3 sm:gap-4">
+        
+        <!-- Live Statistics & Actions Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 px-3 sm:px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div class="flex items-center gap-2.5 sm:gap-4 overflow-x-auto whitespace-nowrap py-0.5">
+                <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                    <span>Runs: <strong id="segmentCount" class="text-slate-800 dark:text-slate-200">0</strong></span>
+                </span>
+                <span class="text-slate-300 dark:text-slate-700">|</span>
+                <span>Devanagari: <strong id="devWordCount" class="text-slate-800 dark:text-slate-200">0</strong></span>
+                <span class="text-slate-300 dark:text-slate-700">|</span>
+                <span>Words: <strong id="totalWordCount" class="text-slate-800 dark:text-slate-200">0</strong></span>
+                <span class="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
+                <span class="hidden sm:inline">Shlokas (॥): <strong id="shlokaCount" class="text-slate-800 dark:text-slate-200">0</strong></span>
+                <span class="hidden md:inline text-slate-300 dark:text-slate-700">|</span>
+                <span class="hidden md:inline">Chars: <strong id="inputCharCount" class="text-slate-800 dark:text-slate-200">0</strong></span>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2 ml-auto">
+                <span class="hidden xl:inline text-[11px] text-slate-400 mr-2">
+                    Shortcuts: <kbd class="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 font-mono">Ctrl+Enter</kbd> Beautify • <kbd class="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 font-mono">Ctrl+Shift+C</kbd> Copy
+                </span>
+                <button id="resetBtn" type="button" class="text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 font-medium px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                    Reset
+                </button>
+                <button id="clearBtn" type="button" class="text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 font-medium px-2.5 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer">
+                    Clear
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile Pane Switcher (Visible below lg breakpoint) -->
+        <div class="lg:hidden grid grid-cols-2 gap-1.5 p-1 bg-slate-200/80 dark:bg-slate-800/90 rounded-xl border border-slate-200 dark:border-slate-700">
+            <button id="mobileTabInput" type="button" class="min-h-[40px] rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5">
+                <span>1. Input Editor</span>
+            </button>
+            <button id="mobileTabOutput" type="button" class="min-h-[40px] rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition-all cursor-pointer flex items-center justify-center gap-1.5">
+                <span>2. Beautified Output</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+            </button>
+        </div>
+
+        <!-- Split-Pane Editor Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 flex-1 min-h-[380px] sm:min-h-[480px]">
+            
+            <!-- Left Pane: Input Markdown -->
+            <section id="inputPane" class="flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden min-h-[360px] sm:min-h-[440px]">
+                <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+                        <h2 class="text-sm font-semibold text-slate-700 dark:text-slate-200">Input Markdown</h2>
+                    </div>
+                    <span class="text-[11px] text-slate-400 hidden sm:inline">Supports drag &amp; drop .md / .txt</span>
+                </div>
+                <textarea 
+                    id="inputMarkdown" 
+                    spellcheck="false"
+                    placeholder="Paste or type your Markdown with Devanagari text here..."
+                    class="flex-1 w-full p-3.5 sm:p-5 bg-transparent text-slate-800 dark:text-slate-100 font-mono text-sm sm:text-base leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-inset focus:ring-amber-500/40"
+                ></textarea>
+            </section>
+
+            <!-- Right Pane: Output Markdown, Highlighted Source & Live Preview -->
+            <section id="outputPane" class="hidden lg:flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden min-h-[360px] sm:min-h-[440px]">
+                <!-- Pane Header with Tabs & Copy Button -->
+                <div class="px-3 sm:px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 flex flex-wrap items-center justify-between gap-2">
+                    <!-- View Mode Tabs -->
+                    <div class="flex items-center bg-slate-200/70 dark:bg-slate-800 p-1 rounded-xl">
+                        <button id="tabMarkdown" type="button" class="px-2.5 min-h-[34px] sm:min-h-[28px] rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all cursor-pointer">
+                            Raw
+                        </button>
+                        <button id="tabHighlighted" type="button" class="px-2.5 min-h-[34px] sm:min-h-[28px] rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer">
+                            Highlighted
+                        </button>
+                        <button id="tabPreview" type="button" class="px-2.5 min-h-[34px] sm:min-h-[28px] rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer">
+                            Preview
+                        </button>
+                    </div>
+
+                    <!-- Copy Button -->
+                    <button id="copyBtn" type="button" title="Copy Output (Ctrl/Cmd + Shift + C)" class="inline-flex items-center justify-center gap-1.5 px-3 min-h-[38px] sm:min-h-[32px] rounded-xl text-xs font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white transition-all shadow-sm cursor-pointer">
+                        <svg id="copyIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                        <svg id="checkIcon" class="w-3.5 h-3.5 hidden text-emerald-400 dark:text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <span id="copyBtnText">Copy</span>
+                    </button>
+                </div>
+
+                <!-- 1. Raw Output Textarea View -->
+                <textarea 
+                    id="outputMarkdown" 
+                    readonly
+                    placeholder="Beautified Markdown output will appear here..."
+                    class="flex-1 w-full p-3.5 sm:p-5 bg-transparent text-slate-800 dark:text-slate-100 font-mono text-sm sm:text-base leading-relaxed resize-none focus:outline-none"
+                ></textarea>
+
+                <!-- 2. Syntax-Highlighted Markdown View (Hidden by default) -->
+                <pre 
+                    id="highlightedContainer" 
+                    class="hidden flex-1 w-full p-3.5 sm:p-5 bg-transparent text-slate-800 dark:text-slate-100 font-mono text-sm sm:text-base leading-relaxed overflow-auto whitespace-pre-wrap break-words m-0"
+                ></pre>
+
+                <!-- 3. Rendered HTML Preview View (Hidden by default) -->
+                <div 
+                    id="previewContainer" 
+                    class="hidden flex-1 w-full p-4 sm:p-6 overflow-y-auto markdown-preview text-slate-800 dark:text-slate-100 text-base"
+                ></div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Toast Notification Container (Replaces alert) -->
+    <div id="toast" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none flex justify-center sm:justify-end">
+        <div class="bg-slate-900 dark:bg-slate-800 text-white px-4 py-2.5 rounded-xl shadow-lg border border-slate-700 flex items-center gap-2 text-sm font-medium max-w-full">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+            <span id="toastMessage" class="truncate">Copied to clipboard!</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Preset Sample Templates
+         */
+        const SAMPLES = {
+            mixed: `नमस्कार(hello) blah blah
+
+आर्तवमङ्गमर्दमतिप्रवृत्तिं दौर्गन्ध्यं च ॥
+meaning...`,
+            shloka: `## भगवद्गीता (अध्याय 2, श्लोक 47)
+
+कर्मण्येवाधिकारस्ते मा फलेषु कदाचन ।
+मा कर्मफलहेतुर्भूर्मा ते सङ्गोऽस्त्वकर्मणि ॥ 2.47 ॥
+
+**अन्वयः (Prose Order):**
+ते कर्मणि एव अधिकारः (अस्ति), फलेषु कदाचन मा (अस्तु) । त्वं कर्मफलहेतुः मा भूः, अकर्मणि ते सङ्गः मा अस्तु ॥
+
+**Meaning:**
+You have a right to perform your prescribed duties, but you are not entitled to the fruits of your actions.`,
+            notes: `# आयुर्वेद अध्ययन टिप्पण्याः (Ayurveda Study Notes)
+
+- दोषत्रयम् (Three Doshas): वातः (Vata), पित्तम् (Pitta), कफः (Kapha) ।
+- सप्तधातवः (7 Tissues): रसः, रक्तम्, मांसम्, मेदः, अस्थि, मज्जा, शुक्रम् ॥
+- Inline code example: \`प्रकृति (Prakriti)\` remains untouched when skip is active.
+
+स्वास्थ्यस्य स्वास्थ्यरक्षणम् आतुरस्य विकारप्रशमनं च ॥`
+        };
+
+        const STORAGE_KEY = 'devanagari_beautifier_state_v2';
+
+        /**
+         * Convert ASCII digits (0-9) to Devanagari numerals (०-९)
+         */
+        function toDevanagariDigits(str) {
+            const devDigits = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+            return str.replace(/[0-9]/g, (d) => devDigits[parseInt(d, 10)]);
+        }
+
+        /**
+         * Escape HTML entities for safe syntax highlighting
+         */
+        function escapeHtml(str) {
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        /**
+         * Generate syntax-highlighted HTML for Markdown output
+         */
+        function highlightMarkdownSyntax(md) {
+            const escaped = escapeHtml(md);
+            return escaped
+                // Highlight blockquotes at start of line
+                .replace(/^(&gt;.*)$/gm, '<span class="text-sky-600 dark:text-sky-400 font-semibold">$1</span>')
+                // Highlight headings
+                .replace(/^(#{1,6}\s+.*)$/gm, '<span class="text-purple-600 dark:text-purple-400 font-bold">$1</span>')
+                // Highlight ***bold-italic***
+                .replace(/(\*\*\*[^*\n]+\*\*\*)/g, '<span class="text-amber-600 dark:text-amber-400 font-bold italic bg-amber-500/10 px-0.5 rounded">$1</span>')
+                // Highlight **bold**
+                .replace(/(\*\*[^*\n]+\*\*)/g, '<span class="text-amber-600 dark:text-amber-400 font-bold bg-amber-500/10 px-0.5 rounded">$1</span>')
+                // Highlight *italic*
+                .replace(/(?<!\*)(\*[^*\n]+\*)(?!\*)/g, '<span class="text-emerald-600 dark:text-emerald-400 italic">$1</span>');
+        }
+
+        /**
+         * Core Devanagari Beautifier Function with Configurable Rules
+         *
+         * @param {string} markdownText - Raw input Markdown
+         * @param {Object} options - Formatting rules configuration
+         * @returns {{ result: string, count: number }} Formatted Markdown and count of formatted runs
+         */
+        function beautifyDevanagariMarkdown(markdownText, options) {
+            if (!markdownText) {
+                return { result: '', count: 0 };
+            }
+
+            let formattedCount = 0;
+
+            // Determine Markdown wrapper based on Bold & Italic settings
+            let wrapper = '';
+            if (options.bold && options.italic) {
+                wrapper = '***';
+            } else if (options.bold) {
+                wrapper = '**';
+            } else if (options.italic) {
+                wrapper = '*';
+            }
+
+            // Build protected block regex dynamically
+            const protectedParts = [
+                '```[\\s\\S]*?```',   // Fenced code blocks
+                '`[^`\\n]+`',         // Inline code spans
+                '\\*\\*\\*[\\s\\S]*?\\*\\*\\*', // Existing bold+italic
+                '\\*\\*[\\s\\S]*?\\*\\*',       // Existing bold
+                '__[\\s\\S]*?__'      // Existing underscore bold
+            ];
+
+            if (options.skipHeadings) {
+                protectedParts.unshift('^#{1,6}[ \\t]+.*$'); // Markdown headings
+            }
+
+            // Devanagari run pattern:
+            // Starts with Devanagari char, optionally continues with Devanagari chars,
+            // or spaces/digits (if numerals enabled or embedded in Devanagari phrase) followed by Devanagari chars.
+            const devCharClass = '\\u0900-\\u097F\\uA8E0-\\uA8FF';
+            const devRunPattern = options.numerals
+                ? `[${devCharClass}0-9]+(?:[ \\t]+[${devCharClass}0-9]+)*`
+                : `[${devCharClass}]+(?:[ \\t]+[${devCharClass}]+)*`;
+
+            const tokenizerRegex = new RegExp(
+                `(${protectedParts.join('|')})|(${devRunPattern})`,
+                'gm'
+            );
+
+            let processed = markdownText.replace(tokenizerRegex, (fullMatch, protectedBlock, devanagariRun) => {
+                if (protectedBlock !== undefined) {
+                    return protectedBlock;
+                }
+
+                if (devanagariRun !== undefined) {
+                    // Skip pure ASCII digit matches if numerals toggle happened to match standalone numbers
+                    if (/^[0-9\s]+$/.test(devanagariRun)) {
+                        return devanagariRun;
+                    }
+
+                    let cleanRun = devanagariRun;
+
+                    // Convert Western digits to Devanagari numerals if enabled
+                    if (options.numerals) {
+                        cleanRun = toDevanagariDigits(cleanRun);
+                    }
+
+                    // Normalize spacing around Danda (।) and Double Danda (॥)
+                    if (options.dandaCleanup) {
+                        cleanRun = cleanRun
+                            .replace(/\s*([।॥]+)/g, ' $1')
+                            .replace(/\s{2,}/g, ' ')
+                            .trim();
+                    }
+
+                    if (wrapper) {
+                        formattedCount++;
+                        return `${wrapper}${cleanRun}${wrapper}`;
+                    }
+                    return cleanRun;
+                }
+
+                return fullMatch;
+            });
+
+            // Optional: Prepend blockquote '>' to lines containing Shloka dandas (। or ॥)
+            if (options.blockquote) {
+                processed = processed
+                    .split('\n')
+                    .map((line) => {
+                        const trimmed = line.trim();
+                        if (!trimmed) return line;
+                        // Skip if already a blockquote, heading, list item, or code fence
+                        if (/^(>|#{1,6}\s|[-*+]\s|\d+\.\s|```)/.test(trimmed)) {
+                            return line;
+                        }
+                        // If line contains Devanagari and ends with । or ॥ (with optional trailing **)
+                        if (/[\u0900-\u097F]/.test(trimmed) && /[।॥]\**\s*$/.test(trimmed)) {
+                            return `> ${trimmed}`;
+                        }
+                        return line;
+                    })
+                    .join('\n');
+            }
+
+            return { result: processed, count: formattedCount };
+        }
+
+        // DOM Elements
+        const inputEl = document.getElementById('inputMarkdown');
+        const outputEl = document.getElementById('outputMarkdown');
+        const highlightedEl = document.getElementById('highlightedContainer');
+        const previewEl = document.getElementById('previewContainer');
+
+        const autoFormatToggle = document.getElementById('autoFormatToggle');
+        const beautifyBtn = document.getElementById('beautifyBtn');
+        const toggleSettingsBtn = document.getElementById('toggleSettingsBtn');
+        const settingsPanel = document.getElementById('settingsPanel');
+        const themeToggleBtn = document.getElementById('themeToggleBtn');
+        const sampleSelect = document.getElementById('sampleSelect');
+
+        // Rule Checkboxes
+        const optBold = document.getElementById('optBold');
+        const optItalic = document.getElementById('optItalic');
+        const optBlockquote = document.getElementById('optBlockquote');
+        const optNumerals = document.getElementById('optNumerals');
+        const optDandaCleanup = document.getElementById('optDandaCleanup');
+        const optSkipHeadings = document.getElementById('optSkipHeadings');
+
+        // Utility & I/O Buttons
+        const shlokaBreaksBtn = document.getElementById('shlokaBreaksBtn');
+        const stripFormattingBtn = document.getElementById('stripFormattingBtn');
+        const importFileBtn = document.getElementById('importFileBtn');
+        const exportFileBtn = document.getElementById('exportFileBtn');
+        const fileImportInput = document.getElementById('fileImportInput');
+
+        // Copy / Reset / Clear
+        const copyBtn = document.getElementById('copyBtn');
+        const copyBtnText = document.getElementById('copyBtnText');
+        const copyIcon = document.getElementById('copyIcon');
+        const checkIcon = document.getElementById('checkIcon');
+        const resetBtn = document.getElementById('resetBtn');
+        const clearBtn = document.getElementById('clearBtn');
+
+        // Tabs
+        const tabMarkdown = document.getElementById('tabMarkdown');
+        const tabHighlighted = document.getElementById('tabHighlighted');
+        const tabPreview = document.getElementById('tabPreview');
+
+        // Mobile Pane Switcher Elements
+        const mobileTabInput = document.getElementById('mobileTabInput');
+        const mobileTabOutput = document.getElementById('mobileTabOutput');
+        const inputPane = document.getElementById('inputPane');
+        const outputPane = document.getElementById('outputPane');
+
+        // Stats
+        const segmentCountEl = document.getElementById('segmentCount');
+        const devWordCountEl = document.getElementById('devWordCount');
+        const totalWordCountEl = document.getElementById('totalWordCount');
+        const shlokaCountEl = document.getElementById('shlokaCount');
+        const inputCharCountEl = document.getElementById('inputCharCount');
+
+        // Toast
+        const toastEl = document.getElementById('toast');
+        const toastMessageEl = document.getElementById('toastMessage');
+
+        let activeTab = 'markdown'; // 'markdown' | 'highlighted' | 'preview'
+        let toastTimeout = null;
+
+        /**
+         * Display temporary toast notification
+         */
+        function showToast(message) {
+            toastMessageEl.textContent = message;
+            toastEl.classList.remove('translate-y-24', 'opacity-0');
+            toastEl.classList.add('translate-y-0', 'opacity-100');
+
+            if (toastTimeout) {
+                clearTimeout(toastTimeout);
+            }
+            toastTimeout = setTimeout(() => {
+                toastEl.classList.add('translate-y-24', 'opacity-0');
+                toastEl.classList.remove('translate-y-0', 'opacity-100');
+            }, 2400);
+        }
+
+        /**
+         * Update live character, word, shloka, and formatted run statistics
+         */
+        function updateStats(text, runCount) {
+            const raw = text || '';
+            const trimmed = raw.trim();
+            const totalWords = trimmed ? trimmed.split(/\s+/).length : 0;
+            const devWords = (raw.match(/[\u0900-\u097F\uA8E0-\uA8FF]+/g) || []).length;
+            const shlokas = (raw.match(/॥/g) || []).length;
+
+            segmentCountEl.textContent = runCount;
+            devWordCountEl.textContent = devWords;
+            totalWordCountEl.textContent = totalWords;
+            shlokaCountEl.textContent = shlokas;
+            inputCharCountEl.textContent = raw.length;
+        }
+
+        /**
+         * Save current text, rule toggles, and theme to localStorage
+         */
+        function saveState() {
+            try {
+                const state = {
+                    input: inputEl.value,
+                    autoFormat: autoFormatToggle.checked,
+                    dark: document.documentElement.classList.contains('dark'),
+                    options: {
+                        bold: optBold.checked,
+                        italic: optItalic.checked,
+                        blockquote: optBlockquote.checked,
+                        numerals: optNumerals.checked,
+                        dandaCleanup: optDandaCleanup.checked,
+                        skipHeadings: optSkipHeadings.checked
+                    }
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                // Ignore storage quota or sandbox restrictions
+            }
+        }
+
+        /**
+         * Load saved text, rule toggles, and theme from localStorage
+         */
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const state = JSON.parse(saved);
+                    inputEl.value = typeof state.input === 'string' ? state.input : SAMPLES.mixed;
+                    if (typeof state.autoFormat === 'boolean') {
+                        autoFormatToggle.checked = state.autoFormat;
+                    }
+                    if (state.dark) {
+                        document.documentElement.classList.add('dark');
+                    }
+                    if (state.options) {
+                        optBold.checked = !!state.options.bold;
+                        optItalic.checked = !!state.options.italic;
+                        optBlockquote.checked = !!state.options.blockquote;
+                        optNumerals.checked = !!state.options.numerals;
+                        optDandaCleanup.checked = state.options.dandaCleanup !== false;
+                        optSkipHeadings.checked = state.options.skipHeadings !== false;
+                    }
+                    return;
+                }
+            } catch (e) {
+                // Fallback to default sample
+            }
+            inputEl.value = SAMPLES.mixed;
+        }
+
+        /**
+         * Run beautification on input text and update Raw, Highlighted, and Preview panes
+         */
+        function processBeautification() {
+            const options = {
+                bold: optBold.checked,
+                italic: optItalic.checked,
+                blockquote: optBlockquote.checked,
+                numerals: optNumerals.checked,
+                dandaCleanup: optDandaCleanup.checked,
+                skipHeadings: optSkipHeadings.checked
+            };
+
+            const { result, count } = beautifyDevanagariMarkdown(inputEl.value, options);
+            outputEl.value = result;
+            highlightedEl.innerHTML = highlightMarkdownSyntax(result);
+
+            if (typeof marked !== 'undefined') {
+                previewEl.innerHTML = marked.parse(result, { breaks: true });
+            } else {
+                previewEl.textContent = result;
+            }
+
+            updateStats(inputEl.value, count);
+            saveState();
+        }
+
+        /**
+         * Switch between Input and Output panes on mobile viewports
+         */
+        function setMobilePane(pane) {
+            if (pane === 'input') {
+                inputPane.classList.remove('hidden');
+                inputPane.classList.add('flex');
+                outputPane.classList.add('hidden');
+                outputPane.classList.remove('flex');
+
+                mobileTabInput.classList.add('bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+                mobileTabInput.classList.remove('text-slate-600', 'dark:text-slate-300');
+                mobileTabOutput.classList.remove('bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+                mobileTabOutput.classList.add('text-slate-600', 'dark:text-slate-300');
+            } else {
+                outputPane.classList.remove('hidden');
+                outputPane.classList.add('flex');
+                inputPane.classList.add('hidden');
+                inputPane.classList.remove('flex');
+
+                mobileTabOutput.classList.add('bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+                mobileTabOutput.classList.remove('text-slate-600', 'dark:text-slate-300');
+                mobileTabInput.classList.remove('bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+                mobileTabInput.classList.add('text-slate-600', 'dark:text-slate-300');
+            }
+        }
+
+        /**
+         * Switch between Raw Output, Highlighted Source, and Rendered Preview tabs
+         */
+        function setActiveTab(tab) {
+            activeTab = tab;
+            const tabs = [
+                { id: 'markdown', btn: tabMarkdown, panel: outputEl },
+                { id: 'highlighted', btn: tabHighlighted, panel: highlightedEl },
+                { id: 'preview', btn: tabPreview, panel: previewEl }
+            ];
+
+            tabs.forEach(({ id, btn, panel }) => {
+                if (id === tab) {
+                    btn.classList.add('bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+                    btn.classList.remove('text-slate-600', 'dark:text-slate-400');
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.classList.remove('bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+                    btn.classList.add('text-slate-600', 'dark:text-slate-400');
+                    panel.classList.add('hidden');
+                }
+            });
+        }
+
+        /**
+         * Format Shloka Line Breaks:
+         * Lines ending with single danda (।) get Markdown hard line break ('  \n')
+         * Lines ending with double danda (॥) get paragraph separation ('\n\n')
+         */
+        function formatShlokaLineBreaks() {
+            let text = inputEl.value;
+            if (!text.trim()) return;
+
+            text = text
+                // Ensure single danda at end of line has two trailing spaces for Markdown <br>
+                .replace(/([।]\**)[ \t]*\n(?!\n)/g, '$1  \n')
+                // Ensure double danda at end of line is followed by a blank line
+                .replace(/([॥]\**)[ \t]*\n(?!\n)/g, '$1\n\n');
+
+            inputEl.value = text;
+            processBeautification();
+            showToast('Formatted shloka line & stanza breaks!');
+        }
+
+        /**
+         * Strip Markdown bold, italic, and blockquote markers back to clean text
+         */
+        function stripMarkdownFormatting() {
+            let text = inputEl.value;
+            if (!text.trim()) return;
+
+            text = text
+                .replace(/^>\s?/gm, '')
+                .replace(/\*\*\*([^*]+)\*\*\*/g, '$1')
+                .replace(/\*\*([^*]+)\*\*/g, '$1')
+                .replace(/\*([^*]+)\*/g, '$1');
+
+            inputEl.value = text;
+            if (autoFormatToggle.checked) {
+                autoFormatToggle.checked = false;
+                showToast('Formatting stripped (Live auto-format paused)');
+            } else {
+                showToast('Markdown formatting stripped');
+            }
+            outputEl.value = text;
+            highlightedEl.innerHTML = highlightMarkdownSyntax(text);
+            if (typeof marked !== 'undefined') {
+                previewEl.innerHTML = marked.parse(text, { breaks: true });
+            }
+            updateStats(text, 0);
+            saveState();
+        }
+
+        /**
+         * Import .md or .txt file into the editor
+         */
+        function handleFileImport(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                inputEl.value = e.target.result || '';
+                processBeautification();
+                showToast(`Imported "${file.name}"`);
+            };
+            reader.onerror = () => {
+                showToast('Error reading file');
+            };
+            reader.readAsText(file);
+        }
+
+        /**
+         * Download beautified Markdown as beautified_notes.md
+         */
+        function exportMarkdownFile() {
+            const content = outputEl.value;
+            if (!content.trim()) {
+                showToast('Nothing to download!');
+                return;
+            }
+            const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'beautified_notes.md';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Downloaded beautified_notes.md');
+        }
+
+        /**
+         * Copy output Markdown using iframe-safe execCommand fallback
+         */
+        function copyOutputToClipboard() {
+            const textToCopy = outputEl.value;
+            if (!textToCopy) {
+                showToast('Nothing to copy!');
+                return;
+            }
+
+            const tempTextArea = document.createElement('textarea');
+            tempTextArea.value = textToCopy;
+            tempTextArea.style.position = 'fixed';
+            tempTextArea.style.left = '-9999px';
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+
+            try {
+                document.execCommand('copy');
+                copyBtnText.textContent = 'Copied!';
+                copyIcon.classList.add('hidden');
+                checkIcon.classList.remove('hidden');
+                showToast('Beautified Markdown copied to clipboard!');
+
+                setTimeout(() => {
+                    copyBtnText.textContent = 'Copy';
+                    copyIcon.classList.remove('hidden');
+                    checkIcon.classList.add('hidden');
+                }, 2000);
+            } catch (err) {
+                showToast('Failed to copy text.');
+            } finally {
+                document.body.removeChild(tempTextArea);
+            }
+        }
+
+        // Event Listeners
+        inputEl.addEventListener('input', () => {
+            if (autoFormatToggle.checked) {
+                processBeautification();
+            } else {
+                updateStats(inputEl.value, segmentCountEl.textContent);
+                saveState();
+            }
+        });
+
+        // Drag & Drop support on Input Textarea
+        inputEl.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            inputEl.classList.add('ring-2', 'ring-amber-500');
+        });
+        inputEl.addEventListener('dragleave', () => {
+            inputEl.classList.remove('ring-2', 'ring-amber-500');
+        });
+        inputEl.addEventListener('drop', (e) => {
+            e.preventDefault();
+            inputEl.classList.remove('ring-2', 'ring-amber-500');
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                handleFileImport(e.dataTransfer.files[0]);
+            }
+        });
+
+        // Re-run beautification whenever any rule checkbox changes
+        [optBold, optItalic, optBlockquote, optNumerals, optDandaCleanup, optSkipHeadings].forEach((checkbox) => {
+            checkbox.addEventListener('change', () => {
+                processBeautification();
+            });
+        });
+
+        autoFormatToggle.addEventListener('change', () => {
+            if (autoFormatToggle.checked) {
+                processBeautification();
+                showToast('Live auto-format enabled');
+            } else {
+                saveState();
+                showToast('Live auto-format paused');
+            }
+        });
+
+        beautifyBtn.addEventListener('click', () => {
+            processBeautification();
+            if (window.innerWidth < 1024) {
+                setMobilePane('output');
+            }
+            showToast('Devanagari text beautified!');
+        });
+
+        toggleSettingsBtn.addEventListener('click', () => {
+            settingsPanel.classList.toggle('hidden');
+        });
+
+        themeToggleBtn.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            saveState();
+        });
+
+        sampleSelect.addEventListener('change', (e) => {
+            const key = e.target.value;
+            if (SAMPLES[key]) {
+                inputEl.value = SAMPLES[key];
+                processBeautification();
+                showToast('Sample template loaded');
+            }
+            e.target.selectedIndex = 0;
+        });
+
+        shlokaBreaksBtn.addEventListener('click', formatShlokaLineBreaks);
+        stripFormattingBtn.addEventListener('click', stripMarkdownFormatting);
+
+        importFileBtn.addEventListener('click', () => fileImportInput.click());
+        fileImportInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                handleFileImport(e.target.files[0]);
+                e.target.value = '';
+            }
+        });
+        exportFileBtn.addEventListener('click', exportMarkdownFile);
+
+        copyBtn.addEventListener('click', copyOutputToClipboard);
+
+        resetBtn.addEventListener('click', () => {
+            inputEl.value = SAMPLES.mixed;
+            processBeautification();
+            showToast('Default example restored');
+        });
+
+        clearBtn.addEventListener('click', () => {
+            inputEl.value = '';
+            processBeautification();
+            inputEl.focus();
+            showToast('Editor cleared');
+        });
+
+        tabMarkdown.addEventListener('click', () => setActiveTab('markdown'));
+        tabHighlighted.addEventListener('click', () => setActiveTab('highlighted'));
+        tabPreview.addEventListener('click', () => setActiveTab('preview'));
+
+        mobileTabInput.addEventListener('click', () => setMobilePane('input'));
+        mobileTabOutput.addEventListener('click', () => setMobilePane('output'));
+
+        // Keyboard Shortcuts: Ctrl/Cmd + Enter to Beautify, Ctrl/Cmd + Shift + C to Copy
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                processBeautification();
+                showToast('Beautified via shortcut!');
+            } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'C' || e.key === 'c')) {
+                e.preventDefault();
+                copyOutputToClipboard();
+            }
+        });
+
+        // Initialize on load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            processBeautification();
+        });
+    </script>
+</body>
+</html>
