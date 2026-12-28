@@ -914,15 +914,15 @@
             <div class="note-toolbar-group">
                 <span id="unsaved-indicator" class="unsaved-dot" title="You have unsaved edits"></span>
                 <div class="segmented-group">
-                    <button class="btn-secondary btn-icon active" id="mode-view-btn" onclick="setNoteMode('view')">
+                    <button class="btn-secondary btn-icon active" id="mode-view-btn" onclick="setNoteMode('view')" title="View mode (Alt+1 · Ctrl+E to cycle)">
                         <svg class="icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                         <span>View</span>
                     </button>
-                    <button class="btn-secondary btn-icon hide-mobile" id="mode-split-btn" onclick="setNoteMode('split')">
+                    <button class="btn-secondary btn-icon hide-mobile" id="mode-split-btn" onclick="setNoteMode('split')" title="Split mode (Alt+2 · Ctrl+E to cycle)">
                         <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
                         <span>Split</span>
                     </button>
-                    <button class="btn-secondary btn-icon" id="mode-edit-btn" onclick="setNoteMode('edit')">
+                    <button class="btn-secondary btn-icon" id="mode-edit-btn" onclick="setNoteMode('edit')" title="Edit mode (Alt+3 · Ctrl+E to cycle)">
                         <svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                         <span>Edit</span>
                     </button>
@@ -1021,7 +1021,7 @@
                 </div>
                 <div class="editor-status-bar">
                     <span id="editor-stats">0 words · 0 chars · 1 min read · Ln 1, Col 1</span>
-                    <span>Ctrl+S save · Ctrl+E mode · Ctrl+F find</span>
+                    <span>Ctrl+S save · Ctrl+E view/split/edit · Alt+1/2/3 · Ctrl+F find</span>
                 </div>
             </div>
             <div id="split-resizer" class="split-resizer" title="Drag to resize · Double-click to reset"></div>
@@ -4888,11 +4888,26 @@
                         saveFile();
                     }
                 }
-                // Ctrl+E / Cmd+E to toggle View/Edit
+                // Ctrl+E / Cmd+E cycles View → Split → Edit (Shift reverses; skips Split on mobile)
                 if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') {
                     if (inNoteView) {
                         e.preventDefault();
-                        setNoteMode(noteMode === 'view' ? 'edit' : 'view');
+                        const modes = window.innerWidth <= 768 ? ['view', 'edit'] : ['view', 'split', 'edit'];
+                        const idx = modes.indexOf(noteMode);
+                        const step = e.shiftKey ? -1 : 1;
+                        const nextMode = modes[(idx + step + modes.length) % modes.length];
+                        setNoteMode(nextMode);
+                        showToast(`Mode: ${nextMode.charAt(0).toUpperCase() + nextMode.slice(1)}`, 1400);
+                    }
+                }
+                // Alt+1 / Alt+2 / Alt+3 to jump directly to View / Split / Edit
+                if (e.altKey && !e.ctrlKey && !e.metaKey && inNoteView) {
+                    const directModes = { '1': 'view', '2': 'split', '3': 'edit' };
+                    const targetMode = directModes[e.key];
+                    if (targetMode && (targetMode !== 'split' || window.innerWidth > 768)) {
+                        e.preventDefault();
+                        setNoteMode(targetMode);
+                        showToast(`Mode: ${targetMode.charAt(0).toUpperCase() + targetMode.slice(1)}`, 1400);
                     }
                 }
                 // '/' to focus search in browser view
