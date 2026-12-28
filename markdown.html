@@ -576,6 +576,123 @@
             .hide-mobile { display: none !important; }
             #toc-sidebar { position: absolute; right: 0; top: 0; height: 100%; z-index: 60; box-shadow: var(--shadow-lg); }
         }
+
+        /* Multi-Repo Switcher & Manager */
+        .repo-switcher {
+            position: relative; flex-shrink: 0; display: inline-flex; align-items: center;
+        }
+        .repo-switcher-btn {
+            background: var(--surface-elevated); border: 1px solid var(--border-color); color: var(--text-color);
+            height: 34px; width: auto !important; padding: 0 10px; border-radius: 9px;
+            display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+            font-size: 12.5px !important; font-weight: 600; max-width: 210px;
+            transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+        }
+        .repo-switcher-btn:hover { background: var(--hover-bg); border-color: var(--accent); }
+        .repo-switcher-btn.open { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+        .repo-switcher-label {
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            font-family: 'JetBrains Mono', monospace; font-size: 12px;
+        }
+        .repo-switcher-menu {
+            display: none; position: absolute; right: 0; top: calc(100% + 6px);
+            width: 300px; max-width: calc(100vw - 24px);
+            background: var(--panel-bg); border: 1px solid var(--border-strong);
+            border-radius: 12px; box-shadow: var(--shadow-lg); z-index: 300;
+            padding: 10px; flex-direction: column; gap: 8px;
+            animation: slideDown 0.14s ease-out;
+        }
+        .repo-switcher-menu.open { display: flex; }
+        .repo-menu-header {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            padding: 2px 4px;
+        }
+        .repo-menu-owner {
+            font-size: 11.5px; font-weight: 700; color: var(--muted-text);
+            font-family: 'JetBrains Mono', monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .repo-menu-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+        .repo-menu-actions button {
+            width: 26px !important; height: 26px !important; border-radius: 7px !important;
+            background: var(--surface-elevated); border: 1px solid var(--border-color);
+            color: var(--muted-text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+            padding: 0;
+        }
+        .repo-menu-actions button:hover { color: var(--text-color); border-color: var(--accent); }
+        .repo-menu-actions button.spinning svg { animation: repoSpin 0.7s linear infinite; }
+        @keyframes repoSpin { to { transform: rotate(360deg); } }
+        .repo-menu-search {
+            width: 100%; padding: 8px 10px; border-radius: 8px;
+            background: var(--bg-color); border: 1px solid var(--border-color); color: var(--text-color);
+            font-family: inherit; font-size: 12.5px; outline: none;
+        }
+        .repo-menu-search:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+        .repo-menu-list {
+            max-height: 290px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+        }
+        .repo-menu-section {
+            font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+            color: var(--muted-text); padding: 6px 8px 3px 8px;
+        }
+        .repo-menu-item {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            width: 100% !important; height: auto !important; padding: 7px 9px !important;
+            border-radius: 8px !important; border: 1px solid transparent !important;
+            background: transparent !important; color: var(--text-color); cursor: pointer;
+            text-align: left; font-size: 12.5px !important; font-weight: 500;
+        }
+        .repo-menu-item:hover { background: var(--hover-bg) !important; border-color: var(--border-color) !important; }
+        .repo-menu-item.active { background: var(--accent-soft) !important; border-color: rgba(244, 63, 94, 0.4) !important; color: var(--accent); }
+        .repo-menu-item-main { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+        .repo-menu-item-name {
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            font-family: 'JetBrains Mono', monospace; font-size: 12px;
+        }
+        .repo-item-badge {
+            font-size: 10px; padding: 1px 6px; border-radius: 5px;
+            background: var(--surface-elevated); border: 1px solid var(--border-color);
+            color: var(--muted-text); font-family: 'JetBrains Mono', monospace; flex-shrink: 0;
+        }
+        .repo-menu-item-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+        .repo-mini-btn {
+            background: transparent !important; border: none !important; color: var(--muted-text);
+            width: 22px !important; height: 22px !important; border-radius: 5px !important;
+            padding: 0 !important; display: inline-flex; align-items: center; justify-content: center;
+            cursor: pointer; font-size: 12px !important;
+        }
+        .repo-mini-btn:hover { color: var(--text-color); background: var(--hover-bg) !important; }
+        .repo-mini-btn.pinned { color: #f59e0b; }
+        .repo-menu-empty { padding: 14px 8px; text-align: center; font-size: 12px; color: var(--muted-text); }
+        .repo-settings-box {
+            display: flex; flex-direction: column; gap: 8px; margin-top: 4px;
+            padding-top: 10px; border-top: 1px solid var(--border-color);
+        }
+        .repo-settings-header {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+        }
+        .repo-settings-list {
+            display: flex; flex-direction: column; gap: 6px; max-height: 210px; overflow-y: auto;
+        }
+        .repo-chip-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            padding: 7px 10px; border-radius: 9px;
+            background: var(--bg-color); border: 1px solid var(--border-color);
+            font-size: 12.5px;
+        }
+        .repo-chip-row.active { border-color: rgba(244, 63, 94, 0.5); background: var(--accent-soft); }
+        .repo-chip-main {
+            display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; cursor: pointer;
+            font-family: 'JetBrains Mono', monospace; font-size: 12px;
+        }
+        .repo-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+        .repo-add-row { display: grid; grid-template-columns: 1fr 100px auto; gap: 8px; }
+        @media (max-width: 540px) { .repo-add-row { grid-template-columns: 1fr auto; } .repo-add-row input.repo-add-branch { display: none; } }
+        body.theme-black .repo-switcher-menu { border-color: #333333; }
+        @media (max-width: 768px) {
+            .repo-switcher-btn { height: 32px; padding: 0 8px; max-width: 126px; gap: 4px; }
+            .repo-switcher-label { font-size: 11px; }
+            .repo-switcher-menu { position: fixed; top: 52px; right: 10px; left: 10px; width: auto; max-width: none; }
+        }
     </style>
 </head>
 <body>
@@ -639,6 +756,28 @@
             <svg class="icon" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
         </button>
         <h2 id="nav-title">GitHub Notes</h2>
+        <div class="repo-switcher" id="repo-switcher" style="display: none;">
+            <button type="button" class="repo-switcher-btn" id="repo-switcher-btn" onclick="toggleRepoMenu(event)" title="Switch repository" aria-haspopup="true" aria-expanded="false">
+                <svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                <span class="repo-switcher-label" id="repo-switcher-label">repo</span>
+                <svg class="icon" style="width:12px;height:12px;opacity:0.75;" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="repo-switcher-menu" id="repo-switcher-menu" onclick="event.stopPropagation()">
+                <div class="repo-menu-header">
+                    <span class="repo-menu-owner" id="repo-menu-owner">@account</span>
+                    <div class="repo-menu-actions">
+                        <button type="button" id="repo-menu-refresh-btn" onclick="refreshAccessibleRepos(event)" title="Fetch repos accessible by token" aria-label="Fetch repos accessible by token">
+                            <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                        </button>
+                        <button type="button" onclick="promptAddRepo(event)" title="Add repo manually" aria-label="Add repo manually">
+                            <svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <input type="text" class="repo-menu-search" id="repo-menu-search" placeholder="Search repos..." oninput="renderRepoSwitcherList()" onkeydown="handleRepoMenuKeydown(event)">
+                <div class="repo-menu-list" id="repo-menu-list"></div>
+            </div>
+        </div>
         <button onclick="cycleTheme()" id="theme-cycle-btn" title="Switch Theme" aria-label="Switch Theme">
             <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
         </button>
@@ -678,9 +817,21 @@
                 <input type="password" id="gh-token" placeholder="GitHub PAT Token">
                 <div class="settings-grid">
                     <input type="text" id="gh-owner" placeholder="Repo Owner" oninput="updateImageTargetPreview()">
-                    <input type="text" id="gh-repo" placeholder="Repo Name" oninput="updateImageTargetPreview()">
+                    <input type="text" id="gh-repo" placeholder="Active Repo Name" oninput="updateImageTargetPreview()">
                 </div>
                 <input type="text" id="gh-branch" placeholder="Branch (e.g. main)" value="main" oninput="updateImageTargetPreview()">
+                <div class="repo-settings-box">
+                    <div class="repo-settings-header">
+                        <span style="font-size: 12px; color: var(--muted-text); font-weight: 600;" id="repo-settings-status">Saved &amp; Accessible Repositories</span>
+                        <button type="button" class="btn-secondary" id="load-repos-btn" style="padding: 5px 10px; font-size: 12px;" onclick="loadReposFromSettings()">Load Token Repos</button>
+                    </div>
+                    <div class="repo-add-row">
+                        <input type="text" id="add-repo-name" placeholder="Add repo (e.g. notes or org/repo)" onkeydown="if(event.key==='Enter'){event.preventDefault();addRepoFromSettings();}">
+                        <input type="text" id="add-repo-branch" class="repo-add-branch" placeholder="main" onkeydown="if(event.key==='Enter'){event.preventDefault();addRepoFromSettings();}">
+                        <button type="button" class="btn-secondary" style="padding: 8px 12px; font-size: 12.5px;" onclick="addRepoFromSettings()">+ Add</button>
+                    </div>
+                    <div class="repo-settings-list" id="settings-repo-list"></div>
+                </div>
             </div>
 
             <div class="settings-section">
@@ -897,6 +1048,587 @@
         function getBranch() { return getStore('ghBranch') || 'main'; }
         function getImageProvider() { return getStore('imageProvider') || 'imgbb'; }
         function useJsDelivr() { return getStore('ghImgJsdelivr') !== 'false'; }
+
+        function normalizeRepoEntry(entry, fallbackOwner = '') {
+            if (!entry) return null;
+            if (typeof entry === 'string') {
+                const parsed = parseRepoRef(entry, fallbackOwner);
+                return parsed.repo ? { owner: parsed.owner, repo: parsed.repo, branch: parsed.branch || 'main', isPrivate: false } : null;
+            }
+            const repo = String(entry.repo || entry.name || '').trim();
+            if (!repo) return null;
+            const owner = String(entry.owner || fallbackOwner || '').trim();
+            const branch = String(entry.branch || entry.default_branch || 'main').trim() || 'main';
+            return { owner, repo, branch, isPrivate: Boolean(entry.isPrivate ?? entry.private) };
+        }
+
+        function parseRepoRef(raw, fallbackOwner = '', fallbackBranch = 'main') {
+            let cleaned = String(raw || '').trim()
+                .replace(/^https?:\/\/github\.com\//i, '')
+                .replace(/\.git$/i, '')
+                .replace(/^\/+|\/+$/g, '');
+            if (!cleaned) return { owner: (fallbackOwner || '').trim(), repo: '', branch: fallbackBranch || 'main' };
+            let branch = fallbackBranch || 'main';
+            if (cleaned.includes('@')) {
+                const atIdx = cleaned.indexOf('@');
+                branch = cleaned.slice(atIdx + 1).trim() || branch;
+                cleaned = cleaned.slice(0, atIdx).trim();
+            }
+            const parts = cleaned.split('/').map(p => p.trim()).filter(Boolean);
+            if (parts.length >= 2) {
+                return { owner: parts[0], repo: parts[1], branch };
+            }
+            return { owner: (fallbackOwner || '').trim(), repo: parts[0] || '', branch };
+        }
+
+        function repoEntryId(owner, repo) {
+            return `${String(owner || '').trim().toLowerCase()}/${String(repo || '').trim().toLowerCase()}`;
+        }
+
+        function getSavedRepos() {
+            const fallbackOwner = (getStore('ghOwner') || '').trim();
+            try {
+                const raw = JSON.parse(getStore('ghRepos') || '[]');
+                if (!Array.isArray(raw)) return [];
+                const seen = new Set();
+                const list = [];
+                for (const item of raw) {
+                    const norm = normalizeRepoEntry(item, fallbackOwner);
+                    if (!norm) continue;
+                    const id = repoEntryId(norm.owner, norm.repo);
+                    if (seen.has(id)) continue;
+                    seen.add(id);
+                    list.push(norm);
+                }
+                return list;
+            } catch (_) { return []; }
+        }
+
+        function saveSavedRepos(list) {
+            const fallbackOwner = (getStore('ghOwner') || '').trim();
+            const seen = new Set();
+            const clean = [];
+            for (const item of (list || [])) {
+                const norm = normalizeRepoEntry(item, fallbackOwner);
+                if (!norm) continue;
+                const id = repoEntryId(norm.owner, norm.repo);
+                if (seen.has(id)) continue;
+                seen.add(id);
+                clean.push(norm);
+            }
+            setStore('ghRepos', JSON.stringify(clean));
+            return clean;
+        }
+
+        function getAvailableRepos() {
+            const fallbackOwner = (getStore('ghOwner') || '').trim();
+            try {
+                const raw = JSON.parse(getStore('ghAvailableRepos') || '[]');
+                if (!Array.isArray(raw)) return [];
+                return raw.map(item => normalizeRepoEntry(item, fallbackOwner)).filter(Boolean);
+            } catch (_) { return []; }
+        }
+
+        function saveAvailableRepos(list) {
+            setStore('ghAvailableRepos', JSON.stringify(list || []));
+        }
+
+        function ensureRepoInSaved(owner, repo, branch = 'main', isPrivate = null) {
+            const cleanOwner = String(owner || '').trim();
+            const cleanRepo = String(repo || '').trim();
+            const cleanBranch = String(branch || 'main').trim() || 'main';
+            if (!cleanOwner || !cleanRepo) return getSavedRepos();
+            const saved = getSavedRepos();
+            const id = repoEntryId(cleanOwner, cleanRepo);
+            const idx = saved.findIndex(r => repoEntryId(r.owner, r.repo) === id);
+            if (idx >= 0) {
+                saved[idx].owner = cleanOwner;
+                saved[idx].repo = cleanRepo;
+                saved[idx].branch = cleanBranch;
+                if (isPrivate !== null) saved[idx].isPrivate = Boolean(isPrivate);
+            } else {
+                const availMatch = getAvailableRepos().find(r => repoEntryId(r.owner, r.repo) === id);
+                saved.push({
+                    owner: cleanOwner,
+                    repo: cleanRepo,
+                    branch: cleanBranch,
+                    isPrivate: isPrivate !== null ? Boolean(isPrivate) : Boolean(availMatch?.isPrivate)
+                });
+            }
+            return saveSavedRepos(saved);
+        }
+
+        function removeSavedRepo(owner, repo) {
+            const id = repoEntryId(owner, repo);
+            const next = getSavedRepos().filter(r => repoEntryId(r.owner, r.repo) !== id);
+            saveSavedRepos(next);
+            renderRepoSwitcherList();
+            renderSettingsRepoList();
+        }
+
+        function getActiveRepoKey() {
+            const owner = (getStore('ghOwner') || '').trim().toLowerCase();
+            const repo = (getStore('ghRepo') || '').trim().toLowerCase();
+            const branch = (getBranch() || 'main').trim();
+            return `${owner}/${repo}@${branch}`;
+        }
+        function dirCacheKey(pathStr) { return `${getActiveRepoKey()}::${pathStr || ''}`; }
+        function fileCacheKey(filePath) { return `${getActiveRepoKey()}::${filePath || ''}`; }
+        function mediaCacheKey(mediaPath) {
+            return /^https?:\/\//i.test(mediaPath || '') ? mediaPath : `${getActiveRepoKey()}::${mediaPath || ''}`;
+        }
+
+        function updateRepoSwitcherUI() {
+            const wrapper = document.getElementById('repo-switcher');
+            const label = document.getElementById('repo-switcher-label');
+            const ownerEl = document.getElementById('repo-menu-owner');
+            if (!wrapper || !label) return;
+            const owner = (getStore('ghOwner') || '').trim();
+            const repo = (getStore('ghRepo') || '').trim();
+            const token = (getStore('ghToken') || '').trim();
+            if (!token || !owner || !repo) {
+                wrapper.style.display = 'none';
+                closeRepoMenu();
+                return;
+            }
+            wrapper.style.display = 'inline-flex';
+            label.innerText = repo;
+            document.getElementById('repo-switcher-btn').title = `Switch repository (${owner}/${repo}@${getBranch()})`;
+            if (ownerEl) ownerEl.innerText = `@${owner}`;
+        }
+
+        function toggleRepoMenu(event) {
+            if (event) event.stopPropagation();
+            const menu = document.getElementById('repo-switcher-menu');
+            const btn = document.getElementById('repo-switcher-btn');
+            if (!menu || !btn) return;
+            const willOpen = !menu.classList.contains('open');
+            if (willOpen) {
+                menu.classList.add('open');
+                btn.classList.add('open');
+                btn.setAttribute('aria-expanded', 'true');
+                const searchInput = document.getElementById('repo-menu-search');
+                if (searchInput) searchInput.value = '';
+                renderRepoSwitcherList();
+                setTimeout(() => { if (searchInput) searchInput.focus(); }, 20);
+                // Auto-fetch accessible repos once if none cached yet
+                if (getAvailableRepos().length === 0 && (getStore('ghToken') || '').trim()) {
+                    refreshAccessibleRepos();
+                }
+            } else {
+                closeRepoMenu();
+            }
+        }
+
+        function closeRepoMenu() {
+            const menu = document.getElementById('repo-switcher-menu');
+            const btn = document.getElementById('repo-switcher-btn');
+            if (menu) menu.classList.remove('open');
+            if (btn) { btn.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
+        }
+
+        function formatRepoDisplayName(entry, activeOwner) {
+            if (!entry) return '';
+            if (entry.owner && activeOwner && entry.owner.toLowerCase() !== activeOwner.toLowerCase()) {
+                return `${entry.owner}/${entry.repo}`;
+            }
+            return entry.repo;
+        }
+
+        function getCombinedRepoLists(filterText = '') {
+            const q = String(filterText || '').toLowerCase().trim();
+            const activeOwner = (getStore('ghOwner') || '').trim();
+            const saved = getSavedRepos();
+            const available = getAvailableRepos();
+            const savedIds = new Set(saved.map(r => repoEntryId(r.owner, r.repo)));
+
+            const activeRepo = (getStore('ghRepo') || '').trim();
+            if (activeOwner && activeRepo && !savedIds.has(repoEntryId(activeOwner, activeRepo))) {
+                saved.unshift({ owner: activeOwner, repo: activeRepo, branch: getBranch(), isPrivate: false });
+                savedIds.add(repoEntryId(activeOwner, activeRepo));
+            }
+
+            const matches = (entry) => {
+                if (!q) return true;
+                return entry.repo.toLowerCase().includes(q) ||
+                    entry.owner.toLowerCase().includes(q) ||
+                    `${entry.owner}/${entry.repo}`.toLowerCase().includes(q) ||
+                    (entry.branch || '').toLowerCase().includes(q);
+            };
+
+            const sameOwnerAvail = [];
+            const otherOwnerAvail = [];
+            for (const entry of available) {
+                if (savedIds.has(repoEntryId(entry.owner, entry.repo))) continue;
+                if (!matches(entry)) continue;
+                if (activeOwner && entry.owner.toLowerCase() === activeOwner.toLowerCase()) sameOwnerAvail.push(entry);
+                else otherOwnerAvail.push(entry);
+            }
+
+            return {
+                saved: saved.filter(matches),
+                sameOwner: sameOwnerAvail,
+                otherOwner: otherOwnerAvail,
+                savedIds
+            };
+        }
+
+        function createRepoMenuItemEl(entry, isSaved, activeId, activeOwner) {
+            const id = repoEntryId(entry.owner, entry.repo);
+            const isActive = id === activeId;
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'repo-menu-item' + (isActive ? ' active' : '');
+            row.dataset.owner = entry.owner;
+            row.dataset.repo = entry.repo;
+            row.dataset.branch = entry.branch || 'main';
+            const displayName = formatRepoDisplayName(entry, activeOwner);
+            const lockSvg = entry.isPrivate
+                ? '<svg class="icon" style="width:12px;height:12px;opacity:0.7;" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+                : '<svg class="icon" style="width:12px;height:12px;opacity:0.7;" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>';
+            const pinTitle = isSaved ? 'Remove from saved repos' : 'Pin to saved repos';
+            const pinChar = isSaved ? '★' : '☆';
+            row.innerHTML = `
+                <span class="repo-menu-item-main">
+                    ${lockSvg}
+                    <span class="repo-menu-item-name" title="${escapeHtml(entry.owner + '/' + entry.repo)}">${escapeHtml(displayName)}</span>
+                </span>
+                <span class="repo-menu-item-actions">
+                    <span class="repo-item-badge">${escapeHtml(entry.branch || 'main')}</span>
+                    ${isActive
+                        ? '<span class="repo-mini-btn" style="color:var(--accent);cursor:default;" aria-hidden="true">✓</span>'
+                        : `<span class="repo-mini-btn ${isSaved ? 'pinned' : ''}" role="button" tabindex="-1" title="${pinTitle}" data-action="pin">${pinChar}</span>`}
+                </span>
+            `;
+            row.onclick = (e) => {
+                const pinTarget = e.target.closest('[data-action="pin"]');
+                if (pinTarget) {
+                    e.stopPropagation();
+                    if (isSaved) removeSavedRepo(entry.owner, entry.repo);
+                    else {
+                        ensureRepoInSaved(entry.owner, entry.repo, entry.branch || 'main', entry.isPrivate);
+                        renderRepoSwitcherList();
+                        renderSettingsRepoList();
+                        showToast(`Pinned ${displayName}`);
+                    }
+                    return;
+                }
+                closeRepoMenu();
+                switchRepo(entry.owner, entry.repo, entry.branch || 'main');
+            };
+            return row;
+        }
+
+        function renderRepoSwitcherList() {
+            const listEl = document.getElementById('repo-menu-list');
+            if (!listEl) return;
+            const query = (document.getElementById('repo-menu-search')?.value || '').trim();
+            const activeOwner = (getStore('ghOwner') || '').trim();
+            const activeRepo = (getStore('ghRepo') || '').trim();
+            const activeId = repoEntryId(activeOwner, activeRepo);
+            const { saved, sameOwner, otherOwner } = getCombinedRepoLists(query);
+            listEl.innerHTML = '';
+
+            const appendSection = (title, items, isSavedSection) => {
+                if (items.length === 0) return;
+                const heading = document.createElement('div');
+                heading.className = 'repo-menu-section';
+                heading.innerText = title;
+                listEl.appendChild(heading);
+                items.forEach(item => listEl.appendChild(createRepoMenuItemEl(item, isSavedSection, activeId, activeOwner)));
+            };
+
+            appendSection('Saved', saved, true);
+            appendSection(activeOwner ? `${activeOwner} repos` : 'Account repos', sameOwner, false);
+            appendSection('Other accessible repos', otherOwner, false);
+
+            if (saved.length === 0 && sameOwner.length === 0 && otherOwner.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'repo-menu-empty';
+                empty.innerText = query ? `No repos match "${query}".` : 'No repos loaded yet. Click refresh to load repos accessible by your token.';
+                listEl.appendChild(empty);
+            }
+        }
+
+        function handleRepoMenuKeydown(event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeRepoMenu();
+                return;
+            }
+            if (event.key === 'Enter') {
+                const firstItem = document.querySelector('#repo-menu-list .repo-menu-item');
+                if (firstItem) {
+                    event.preventDefault();
+                    firstItem.click();
+                }
+            }
+        }
+
+        function parseNextLink(linkHeader) {
+            if (!linkHeader) return null;
+            const match = linkHeader.match(/<([^>]+)>;\s*rel="next"/);
+            return match ? match[1] : null;
+        }
+
+        async function fetchAccessibleRepos(tokenOverride = null, ownerOverride = null) {
+            const token = (tokenOverride !== null ? tokenOverride : (getStore('ghToken') || '')).trim();
+            if (!token) throw new Error('Enter your GitHub PAT Token first.');
+            const headers = { 'Accept': 'application/vnd.github.v3+json', 'Authorization': `token ${token}` };
+
+            let nextUrl = 'https://api.github.com/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member';
+            const collected = [];
+            let pages = 0;
+            while (nextUrl && pages < 3) {
+                pages++;
+                const res = await fetch(nextUrl, { headers, cache: 'no-store' });
+                if (!res.ok) {
+                    if (res.status === 401) throw new Error('Invalid GitHub Token.');
+                    throw new Error(`GitHub API Error (${res.status}) while loading repositories.`);
+                }
+                const data = await res.json();
+                if (!Array.isArray(data)) break;
+                for (const r of data) {
+                    collected.push({
+                        owner: r.owner?.login || ownerOverride || '',
+                        repo: r.name,
+                        branch: r.default_branch || 'main',
+                        isPrivate: Boolean(r.private)
+                    });
+                }
+                nextUrl = parseNextLink(res.headers.get('Link'));
+            }
+
+            // Preserve custom branch overrides for already-saved repos
+            const saved = getSavedRepos();
+            const availById = new Map(collected.map(r => [repoEntryId(r.owner, r.repo), r]));
+            const updatedSaved = saved.map(s => {
+                const match = availById.get(repoEntryId(s.owner, s.repo));
+                return match ? { ...s, isPrivate: match.isPrivate } : s;
+            });
+            saveSavedRepos(updatedSaved);
+            saveAvailableRepos(collected);
+            return collected;
+        }
+
+        async function refreshAccessibleRepos(event) {
+            if (event) event.stopPropagation();
+            const btn = document.getElementById('repo-menu-refresh-btn');
+            if (btn) btn.classList.add('spinning');
+            try {
+                const repos = await fetchAccessibleRepos();
+                renderRepoSwitcherList();
+                renderSettingsRepoList();
+                showToast(`Loaded ${repos.length} accessible ${repos.length === 1 ? 'repo' : 'repos'}`);
+            } catch (err) {
+                await customAlert(err.message);
+            } finally {
+                if (btn) btn.classList.remove('spinning');
+            }
+        }
+
+        async function promptAddRepo(event) {
+            if (event) event.stopPropagation();
+            closeRepoMenu();
+            const defaultOwner = (getStore('ghOwner') || '').trim();
+            const raw = await customPrompt(`Add repository (${defaultOwner ? `repo name under ${defaultOwner}, or owner/repo` : 'owner/repo'}, optional @branch):`);
+            if (!raw) return;
+            const parsed = parseRepoRef(raw, defaultOwner, 'main');
+            if (!parsed.owner || !parsed.repo) {
+                await customAlert('Please enter a valid repository name (e.g. notes or owner/notes).');
+                return;
+            }
+            const availMatch = getAvailableRepos().find(r => repoEntryId(r.owner, r.repo) === repoEntryId(parsed.owner, parsed.repo));
+            const branch = raw.includes('@') ? parsed.branch : (availMatch?.branch || 'main');
+            ensureRepoInSaved(parsed.owner, parsed.repo, branch, availMatch ? availMatch.isPrivate : null);
+            renderSettingsRepoList();
+            renderRepoSwitcherList();
+            await switchRepo(parsed.owner, parsed.repo, branch);
+        }
+
+        async function switchRepo(owner, repo, branch = 'main', options = {}) {
+            const cleanOwner = String(owner || '').trim();
+            const cleanRepo = String(repo || '').trim();
+            const cleanBranch = String(branch || 'main').trim() || 'main';
+            if (!cleanOwner || !cleanRepo) return;
+
+            const isSame = repoEntryId(cleanOwner, cleanRepo) === repoEntryId(getStore('ghOwner'), getStore('ghRepo'))
+                && cleanBranch === getBranch();
+            const { pushHistory = true, forceReload = false, skipDirtyCheck = false, targetPath = [], targetFile = '' } = options;
+
+            if (!skipDirtyCheck && !isSame && isDirty && document.getElementById('view-note').classList.contains('active-view')) {
+                const ok = await customConfirm(`Switch to ${cleanRepo} and discard unsaved changes?`);
+                if (!ok) return;
+                setDirty(false);
+            }
+
+            if (activeHeadingController) {
+                activeHeadingController.abort();
+                activeHeadingController = null;
+            }
+
+            setStore('ghOwner', cleanOwner);
+            setStore('ghRepo', cleanRepo);
+            setStore('ghBranch', cleanBranch);
+            ensureRepoInSaved(cleanOwner, cleanRepo, cleanBranch);
+
+            const ownerInput = document.getElementById('gh-owner');
+            const repoInput = document.getElementById('gh-repo');
+            const branchInput = document.getElementById('gh-branch');
+            if (ownerInput) ownerInput.value = cleanOwner;
+            if (repoInput) repoInput.value = cleanRepo;
+            if (branchInput) branchInput.value = cleanBranch;
+            updateImageTargetPreview();
+            updateRepoSwitcherUI();
+            renderSettingsRepoList();
+
+            const searchEl = document.getElementById('search-input');
+            if (searchEl) searchEl.value = '';
+            currentPath = Array.isArray(targetPath) ? [...targetPath] : [];
+            currentFilePath = targetFile || '';
+            currentFileSha = null;
+
+            if (targetFile) {
+                await openFile(targetFile, forceReload, pushHistory);
+            } else {
+                await loadDirectory(forceReload, pushHistory);
+            }
+            if (!isSame) showToast(`Switched to ${cleanRepo} (${cleanBranch})`);
+        }
+
+        function renderSettingsRepoList() {
+            const listEl = document.getElementById('settings-repo-list');
+            const statusEl = document.getElementById('repo-settings-status');
+            if (!listEl) return;
+
+            const activeOwner = (document.getElementById('gh-owner')?.value || getStore('ghOwner') || '').trim();
+            const activeRepo = (document.getElementById('gh-repo')?.value || getStore('ghRepo') || '').trim();
+            const activeId = repoEntryId(activeOwner, activeRepo);
+            const saved = getSavedRepos();
+            const available = getAvailableRepos();
+            const savedIds = new Set(saved.map(r => repoEntryId(r.owner, r.repo)));
+
+            if (statusEl) {
+                const countParts = [];
+                if (saved.length) countParts.push(`${saved.length} saved`);
+                if (available.length) countParts.push(`${available.length} from token`);
+                statusEl.innerText = countParts.length ? `Repositories (${countParts.join(' · ')})` : 'Saved & Accessible Repositories';
+            }
+
+            listEl.innerHTML = '';
+            const merged = [
+                ...saved.map(r => ({ ...r, isSaved: true })),
+                ...available
+                    .filter(r => !savedIds.has(repoEntryId(r.owner, r.repo)))
+                    .sort((a, b) => {
+                        const aSame = activeOwner && a.owner.toLowerCase() === activeOwner.toLowerCase() ? 0 : 1;
+                        const bSame = activeOwner && b.owner.toLowerCase() === activeOwner.toLowerCase() ? 0 : 1;
+                        if (aSame !== bSame) return aSame - bSame;
+                        return a.repo.localeCompare(b.repo);
+                    })
+                    .map(r => ({ ...r, isSaved: false }))
+            ];
+
+            if (merged.length === 0) {
+                listEl.innerHTML = '<div style="font-size:12px;color:var(--muted-text);padding:6px 2px;">Save a repo above or click "Load Token Repos" to list all repositories accessible by your PAT.</div>';
+                return;
+            }
+
+            merged.forEach(entry => {
+                const id = repoEntryId(entry.owner, entry.repo);
+                const isActive = id === activeId;
+                const row = document.createElement('div');
+                row.className = 'repo-chip-row' + (isActive ? ' active' : '');
+                const displayName = formatRepoDisplayName(entry, activeOwner);
+                row.innerHTML = `
+                    <div class="repo-chip-main" title="Click to switch to ${escapeHtml(entry.owner + '/' + entry.repo)}">
+                        <span class="repo-chip-name">${escapeHtml(displayName)}</span>
+                        <span class="repo-item-badge">${escapeHtml(entry.branch || 'main')}</span>
+                        ${entry.isPrivate ? '<span class="repo-item-badge">private</span>' : ''}
+                    </div>
+                    <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                        ${entry.isSaved
+                            ? `<button type="button" class="repo-mini-btn" title="Remove from saved list" data-action="remove">×</button>`
+                            : `<button type="button" class="repo-mini-btn" title="Pin to saved list" data-action="pin">☆</button>`}
+                    </div>
+                `;
+                row.querySelector('.repo-chip-main').onclick = () => {
+                    const tokenInput = (document.getElementById('gh-token')?.value || '').trim();
+                    if (tokenInput) setStore('ghToken', tokenInput);
+                    switchRepo(entry.owner, entry.repo, entry.branch || 'main');
+                };
+                const removeBtn = row.querySelector('[data-action="remove"]');
+                if (removeBtn) removeBtn.onclick = (e) => { e.stopPropagation(); removeSavedRepo(entry.owner, entry.repo); };
+                const pinBtn = row.querySelector('[data-action="pin"]');
+                if (pinBtn) pinBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    ensureRepoInSaved(entry.owner, entry.repo, entry.branch || 'main', entry.isPrivate);
+                    renderSettingsRepoList();
+                    renderRepoSwitcherList();
+                };
+                listEl.appendChild(row);
+            });
+        }
+
+        async function loadReposFromSettings() {
+            const btn = document.getElementById('load-repos-btn');
+            const token = (document.getElementById('gh-token')?.value || '').trim();
+            const ownerInput = document.getElementById('gh-owner');
+            const repoInput = document.getElementById('gh-repo');
+            const branchInput = document.getElementById('gh-branch');
+            if (!token) {
+                await customAlert('Enter your GitHub PAT Token above first.');
+                return;
+            }
+            const prevText = btn ? btn.innerText : '';
+            if (btn) { btn.disabled = true; btn.innerText = 'Loading...'; }
+            try {
+                const repos = await fetchAccessibleRepos(token, (ownerInput?.value || '').trim());
+                if (ownerInput && !ownerInput.value.trim() && repos.length > 0) {
+                    ownerInput.value = repos[0].owner;
+                }
+                const targetOwner = (ownerInput?.value || '').trim().toLowerCase();
+                if (repoInput && !repoInput.value.trim() && repos.length > 0) {
+                    const firstOwned = repos.find(r => r.owner.toLowerCase() === targetOwner) || repos[0];
+                    repoInput.value = firstOwned.repo;
+                    if (branchInput) branchInput.value = firstOwned.branch || 'main';
+                }
+                updateImageTargetPreview();
+                renderSettingsRepoList();
+                renderRepoSwitcherList();
+                showToast(`Found ${repos.length} accessible ${repos.length === 1 ? 'repo' : 'repos'}`);
+            } catch (err) {
+                await customAlert(err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = prevText || 'Load Token Repos'; }
+            }
+        }
+
+        function addRepoFromSettings() {
+            const nameEl = document.getElementById('add-repo-name');
+            const branchEl = document.getElementById('add-repo-branch');
+            const defaultOwner = (document.getElementById('gh-owner')?.value || getStore('ghOwner') || '').trim();
+            const raw = (nameEl?.value || '').trim();
+            if (!raw) return;
+            const parsed = parseRepoRef(raw, defaultOwner, (branchEl?.value || '').trim() || 'main');
+            if (!parsed.owner || !parsed.repo) {
+                showToast('Enter Repo Owner first or use owner/repo format');
+                return;
+            }
+            const availMatch = getAvailableRepos().find(r => repoEntryId(r.owner, r.repo) === repoEntryId(parsed.owner, parsed.repo));
+            const branch = (branchEl?.value || '').trim() || (raw.includes('@') ? parsed.branch : (availMatch?.branch || 'main'));
+            ensureRepoInSaved(parsed.owner, parsed.repo, branch, availMatch ? availMatch.isPrivate : null);
+            if (nameEl) nameEl.value = '';
+            if (branchEl) branchEl.value = '';
+            renderSettingsRepoList();
+            renderRepoSwitcherList();
+            showToast(`Added ${parsed.repo} (${branch})`);
+        }
+
+        document.addEventListener('click', (e) => {
+            const switcher = document.getElementById('repo-switcher');
+            if (switcher && !switcher.contains(e.target)) closeRepoMenu();
+        });
 
         function parseRepoAndFolder(rawInput, fallbackRepo = '', owner = '') {
             let cleaned = (rawInput || '').trim();
@@ -1426,15 +2158,43 @@
                 document.getElementById('gh-token').value = token;
                 document.getElementById('gh-owner').value = owner;
                 document.getElementById('gh-repo').value = repo;
+                ensureRepoInSaved(owner, repo, getBranch());
                 updateImageTargetPreview();
             }
+            updateRepoSwitcherUI();
+            renderSettingsRepoList();
 
             const urlParams = new URLSearchParams(window.location.search);
             const openPath = urlParams.get('open');
             const folderPath = urlParams.get('path');
+            const repoParam = urlParams.get('repo');
+            const branchParam = urlParams.get('branch');
+
+            if (repoParam && token) {
+                const parsedParam = parseRepoRef(repoParam, owner || '', branchParam || 'main');
+                if (parsedParam.owner && parsedParam.repo) {
+                    const known = [...getSavedRepos(), ...getAvailableRepos()].find(
+                        r => repoEntryId(r.owner, r.repo) === repoEntryId(parsedParam.owner, parsedParam.repo)
+                    );
+                    const nextBranch = branchParam || known?.branch || (repoEntryId(parsedParam.owner, parsedParam.repo) === repoEntryId(owner, repo) ? getBranch() : 'main');
+                    setStore('ghOwner', parsedParam.owner);
+                    setStore('ghRepo', parsedParam.repo);
+                    setStore('ghBranch', nextBranch);
+                    ensureRepoInSaved(parsedParam.owner, parsedParam.repo, nextBranch, known ? known.isPrivate : null);
+                    document.getElementById('gh-owner').value = parsedParam.owner;
+                    document.getElementById('gh-repo').value = parsedParam.repo;
+                    document.getElementById('gh-branch').value = nextBranch;
+                    updateImageTargetPreview();
+                    updateRepoSwitcherUI();
+                    renderSettingsRepoList();
+                }
+            }
+
+            const activeOwner = getStore('ghOwner');
+            const activeRepo = getStore('ghRepo');
 
             if (openPath) {
-                if (token && owner && repo) {
+                if (token && activeOwner && activeRepo) {
                     let folderParts = openPath.split('/');
                     if (openPath.includes('.')) {
                         folderParts.pop();
@@ -1450,13 +2210,13 @@
                     showView('settings');
                     return;
                 }
-            } else if (folderPath && token && owner && repo) {
+            } else if (folderPath && token && activeOwner && activeRepo) {
                 currentPath = folderPath.split('/').filter(p => p);
                 await loadDirectory(false, pushHistory);
                 return;
             }
 
-            if (token && owner && repo) {
+            if (token && activeOwner && activeRepo) {
                 currentPath = [];
                 await loadDirectory(false, pushHistory);
             } else {
@@ -1487,13 +2247,17 @@
         function updateUrl(isFile = false, shouldPush = true) {
             if (!shouldPush) return;
             const url = new URL(window.location);
-            url.searchParams.delete('open'); url.searchParams.delete('path');
+            url.searchParams.delete('open'); url.searchParams.delete('path'); url.searchParams.delete('repo'); url.searchParams.delete('branch');
+
+            const owner = (getStore('ghOwner') || '').trim();
+            const repo = (getStore('ghRepo') || '').trim();
+            if (owner && repo) url.searchParams.set('repo', `${owner}/${repo}`);
 
             if (isFile && currentFilePath) url.searchParams.set('open', currentFilePath);
             else if (currentPath.length > 0) url.searchParams.set('path', currentPath.join('/'));
 
             if (window.location.search !== url.search) {
-                window.history.pushState({ path: [...currentPath], file: currentFilePath, isFile }, "", url);
+                window.history.pushState({ repo: `${owner}/${repo}`, branch: getBranch(), path: [...currentPath], file: currentFilePath, isFile }, "", url);
             }
         }
 
@@ -1561,6 +2325,7 @@
             if (viewName === 'settings') {
                 backBtn.style.display = 'block'; backBtn.onclick = () => loadDirectory(); title.innerText = "Settings";
                 subHeader.style.display = 'none';
+                renderSettingsRepoList();
             } else if (viewName === 'browser') {
                 backBtn.style.display = currentPath.length > 0 ? 'block' : 'none'; backBtn.onclick = () => navigateUp();
                 title.innerText = currentPath.length > 0 ? currentPath[currentPath.length - 1] : "Home";
@@ -1575,22 +2340,27 @@
         function forceRefresh() {
             const activeNote = document.getElementById('view-note').classList.contains('active-view');
             if (activeNote && currentFilePath) {
-                fileMemoryCache.delete(currentFilePath);
+                fileMemoryCache.delete(fileCacheKey(currentFilePath));
                 openFile(currentFilePath, true);
                 showToast("Note reloaded from GitHub");
             } else {
                 const pathKey = currentPath.join('/');
-                dirMemoryCache.delete(pathKey);
+                dirMemoryCache.delete(dirCacheKey(pathKey));
                 loadDirectory(true);
                 showToast("Directory refreshed");
             }
         }
 
         function saveSettings() {
-            setStore('ghToken', document.getElementById('gh-token').value.trim());
-            setStore('ghOwner', document.getElementById('gh-owner').value.trim());
-            setStore('ghRepo', document.getElementById('gh-repo').value.trim());
-            setStore('ghBranch', document.getElementById('gh-branch').value.trim() || 'main');
+            const token = document.getElementById('gh-token').value.trim();
+            const owner = document.getElementById('gh-owner').value.trim();
+            const repo = document.getElementById('gh-repo').value.trim();
+            const branch = document.getElementById('gh-branch').value.trim() || 'main';
+            setStore('ghToken', token);
+            setStore('ghOwner', owner);
+            setStore('ghRepo', repo);
+            setStore('ghBranch', branch);
+            if (owner && repo) ensureRepoInSaved(owner, repo, branch);
             setStore('imageProvider', document.getElementById('image-provider').value);
             setStore('imgbbKey', document.getElementById('imgbb-key').value.trim());
             setStore('ghImgRepo', document.getElementById('gh-img-repo').value.trim().replace(/^\/+|\/+$/g, ''));
@@ -1603,6 +2373,8 @@
             setStore('useHeadings', document.getElementById('use-headings').checked);
             setStore('compressImages', document.getElementById('compress-images').checked);
             updateBatchUploadButton();
+            updateRepoSwitcherUI();
+            renderSettingsRepoList();
             applyTheme();
             dirMemoryCache.clear();
             currentPath = [];
@@ -1615,6 +2387,7 @@
                 ghOwner: getStore('ghOwner') || '',
                 ghRepo: getStore('ghRepo') || '',
                 ghBranch: getStore('ghBranch') || 'main',
+                ghRepos: getSavedRepos(),
                 imageProvider: getImageProvider(),
                 imgbbKey: getStore('imgbbKey') || '',
                 ghImgRepo: getStore('ghImgRepo') || '',
@@ -1639,6 +2412,10 @@
                 if (config.ghOwner !== undefined) document.getElementById('gh-owner').value = config.ghOwner;
                 if (config.ghRepo !== undefined) document.getElementById('gh-repo').value = config.ghRepo;
                 if (config.ghBranch !== undefined) document.getElementById('gh-branch').value = config.ghBranch;
+                if (Array.isArray(config.ghRepos)) {
+                    saveSavedRepos(config.ghRepos);
+                    renderSettingsRepoList();
+                }
                 if (config.imageProvider !== undefined) document.getElementById('image-provider').value = config.imageProvider;
                 if (config.imgbbKey !== undefined) document.getElementById('imgbb-key').value = config.imgbbKey;
                 if (config.ghImgRepo !== undefined) document.getElementById('gh-img-repo').value = config.ghImgRepo;
@@ -1688,7 +2465,7 @@
                     body: JSON.stringify({ message: `Create ${newPath}`, content: encodeBase64UTF8(`# ${input.replace(/\.md$/i, '')}\n\n`), branch: branch })
                 });
                 if (!response.ok) throw new Error('Failed to create file/folder.');
-                dirMemoryCache.delete(basePath);
+                dirMemoryCache.delete(dirCacheKey(basePath));
                 await loadDirectory(true);
                 showToast(`Created ${input}`);
             } catch (error) { await customAlert(`Error: ${error.message}`); }
@@ -1713,12 +2490,14 @@
                 showView('settings'); return;
             }
 
+            updateRepoSwitcherUI();
             updateBreadcrumbs(false);
             updateUrl(false, pushHistory);
 
             let data;
-            if (!bypassCache && dirMemoryCache.has(pathStr)) {
-                data = dirMemoryCache.get(pathStr);
+            const cKey = dirCacheKey(pathStr);
+            if (!bypassCache && dirMemoryCache.has(cKey)) {
+                data = dirMemoryCache.get(cKey);
             } else {
                 listContainer.innerHTML = "<p style='padding: 15px; opacity: 0.7;'>Loading directory...</p>";
                 const url = `https://api.github.com/repos/${owner}/${repo}/contents/${pathStr}?ref=${branch}`;
@@ -1733,7 +2512,7 @@
                     }
                     data = await response.json();
                     if (!Array.isArray(data)) data = [data];
-                    dirMemoryCache.set(pathStr, data);
+                    dirMemoryCache.set(cKey, data);
                 } catch (error) {
                     listContainer.innerHTML = `<p style="color:var(--accent); font-weight:bold; padding: 15px;">Error: ${error.message}</p>`;
                     return;
@@ -1844,7 +2623,7 @@
         async function downloadNoteFile(itemName, itemPath) {
             const owner = getStore('ghOwner'); const repo = getStore('ghRepo'); const branch = getBranch();
             try {
-                let text = fileMemoryCache.has(itemPath) ? fileMemoryCache.get(itemPath).text : null;
+                let text = fileMemoryCache.has(fileCacheKey(itemPath)) ? fileMemoryCache.get(fileCacheKey(itemPath)).text : null;
                 if (text === null) {
                     const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${itemPath}?ref=${branch}`, {
                         headers: getApiHeaders()
@@ -1897,7 +2676,7 @@
                             const data = await res.json();
                             const text = decodeBase64UTF8(data.content);
                             // Cache file text in memory too so opening it is instant!
-                            fileMemoryCache.set(item.path, { sha: data.sha, text });
+                            fileMemoryCache.set(fileCacheKey(item.path), { sha: data.sha, text });
 
                             const match = text.match(/^#\s+(.+)/m);
                             const resolvedHeading = match ? match[1].trim() : item.name;
@@ -1962,7 +2741,7 @@
         }
 
         function getDraftStorageKey(filePath) {
-            return APP_PREFIX + 'draft_' + encodeURIComponent(filePath || '');
+            return APP_PREFIX + 'draft_' + encodeURIComponent(getActiveRepoKey() + '::' + (filePath || ''));
         }
 
         function scheduleDraftSave() {
@@ -2039,8 +2818,9 @@
             if (filePath.match(/\.(png|jpe?g|gif|webp|svg|mp4|webm|ogg|mp3|wav|m4a)$/i)) {
                 try {
                     const ext = filePath.split('.').pop().toLowerCase();
-                    if (!bypassCache && mediaBlobCache.has(filePath)) {
-                        showMediaPreview(mediaBlobCache.get(filePath), ext, filePath, pushHistory);
+                    const mKey = mediaCacheKey(filePath);
+                    if (!bypassCache && mediaBlobCache.has(mKey)) {
+                        showMediaPreview(mediaBlobCache.get(mKey), ext, filePath, pushHistory);
                         return;
                     }
                     const response = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${filePath}?ref=${branch}`, {
@@ -2052,7 +2832,7 @@
                     const rawBlob = await response.blob();
                     const properBlob = new Blob([rawBlob], { type: mimeTypes[ext] || 'application/octet-stream' });
                     const url = URL.createObjectURL(properBlob);
-                    mediaBlobCache.set(filePath, url);
+                    mediaBlobCache.set(mKey, url);
                     showMediaPreview(url, ext, filePath, pushHistory);
                 } catch (e) { await customAlert("Media error: " + e.message); }
                 return;
@@ -2062,8 +2842,9 @@
 
             try {
                 let fileText = "";
-                if (!bypassCache && fileMemoryCache.has(filePath)) {
-                    const cached = fileMemoryCache.get(filePath);
+                const fKey = fileCacheKey(filePath);
+                if (!bypassCache && fileMemoryCache.has(fKey)) {
+                    const cached = fileMemoryCache.get(fKey);
                     currentFileSha = cached.sha;
                     fileText = cached.text;
                 } else {
@@ -2074,7 +2855,7 @@
                     const data = await response.json();
                     currentFileSha = data.sha;
                     fileText = decodeBase64UTF8(data.content);
-                    fileMemoryCache.set(filePath, { sha: data.sha, text: fileText });
+                    fileMemoryCache.set(fKey, { sha: data.sha, text: fileText });
 
                     // Update heading cache too
                     const match = fileText.match(/^#\s+(.+)/m);
@@ -2132,8 +2913,9 @@
                 if (!mediaPath) return;
                 const ext = mediaPath.split('.').pop().toLowerCase();
 
-                if (mediaBlobCache.has(mediaPath)) {
-                    const cachedUrl = mediaBlobCache.get(mediaPath);
+                const mKey = mediaCacheKey(mediaPath);
+                if (mediaBlobCache.has(mKey)) {
+                    const cachedUrl = mediaBlobCache.get(mKey);
                     el.src = cachedUrl;
                     return;
                 }
@@ -2145,7 +2927,7 @@
                         const rawBlob = await response.blob();
                         const blob = new Blob([rawBlob], { type: mimeTypes[ext] || 'application/octet-stream' });
                         const objectUrl = URL.createObjectURL(blob);
-                        mediaBlobCache.set(mediaPath, objectUrl);
+                        mediaBlobCache.set(mKey, objectUrl);
                         el.src = objectUrl;
                     } else if (el.tagName === 'IMG') {
                         el.alt = `Failed to load: ${mediaPath}`;
@@ -4123,6 +4905,10 @@
                     e.preventDefault();
                     navigateUp();
                 }
+                // Escape closes repo switcher menu
+                if (e.key === 'Escape') {
+                    closeRepoMenu();
+                }
             });
         }
 
@@ -4622,7 +5408,7 @@
                             body: JSON.stringify({ message: `Delete old ${currentFilePath}`, sha: currentFileSha, branch: branch })
                         });
                     }
-                    fileMemoryCache.delete(currentFilePath);
+                    fileMemoryCache.delete(fileCacheKey(currentFilePath));
                     currentFilePath = newFilePath;
                     currentFileSha = newData.content.sha;
                     document.getElementById('nav-title').innerText = currentFilePath.split('/').pop();
@@ -4638,8 +5424,8 @@
                 }
 
                 // Update caches with new SHA
-                fileMemoryCache.set(currentFilePath, { sha: currentFileSha, text: content });
-                dirMemoryCache.delete(currentPath.join('/'));
+                fileMemoryCache.set(fileCacheKey(currentFilePath), { sha: currentFileSha, text: content });
+                dirMemoryCache.delete(dirCacheKey(currentPath.join('/')));
                 const match = content.match(/^#\s+(.+)/m);
                 if (match) {
                     headingCache[currentFileSha] = match[1].trim();
@@ -4655,7 +5441,10 @@
 
         async function shareFile(itemPath) {
             const baseUrl = window.location.origin + window.location.pathname;
-            const shareUrl = `${baseUrl}?open=${encodeURIComponent(itemPath)}`;
+            const owner = (getStore('ghOwner') || '').trim();
+            const repo = (getStore('ghRepo') || '').trim();
+            const repoQuery = (owner && repo) ? `repo=${encodeURIComponent(`${owner}/${repo}`)}&` : '';
+            const shareUrl = `${baseUrl}?${repoQuery}open=${encodeURIComponent(itemPath)}`;
             if (navigator.clipboard && window.isSecureContext) {
                 await navigator.clipboard.writeText(shareUrl);
                 showToast("Share link copied to clipboard!");
@@ -4684,7 +5473,7 @@
                     body: JSON.stringify({ message: `Delete old ${itemName}`, sha: fileData.sha, branch: branch })
                 });
                 if (!delRes.ok) throw new Error('Failed to delete old file.');
-                dirMemoryCache.delete(basePath);
+                dirMemoryCache.delete(dirCacheKey(basePath));
                 await loadDirectory(true);
                 showToast(`Renamed to ${newName}`);
             } catch (error) { await customAlert(`Error renaming file: ${error.message}`); }
@@ -4734,8 +5523,8 @@
                     body: JSON.stringify({ message: `Delete ${itemName}`, sha: itemSha, branch: branch })
                 });
                 if (!response.ok) throw new Error('Failed to delete file.');
-                dirMemoryCache.delete(currentPath.join('/'));
-                fileMemoryCache.delete(itemPath);
+                dirMemoryCache.delete(dirCacheKey(currentPath.join('/')));
+                fileMemoryCache.delete(fileCacheKey(itemPath));
                 await loadDirectory(true);
                 showToast(`Deleted ${itemName}`);
             } catch (error) { await customAlert(error.message); }
